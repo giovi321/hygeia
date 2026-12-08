@@ -41,6 +41,7 @@
 #define TASK_STACK      4096
 #define LOOP_MS         200
 #define SLEEP_LOOP_MS   1000   /* the loop timeout in the sleep mode: PMU poll */
+#define RTC_CHECK_S     10     /* how often the system time is checked against the RTC (hy_clock_rtc_check) */
 #define SLEEP_LOOP_WAKERS_MS 5000   /* the same with pwrx wakers on, in light sleep */
 #define WG_LOOP_MS      15     /* polling the touch controller while a touch is judged (sleep mode) */
 #define WG_REARM_MS     50     /* waiting for the finger to lift before the touch wake is armed again */
@@ -1107,6 +1108,7 @@ static void power_task(void *arg)
 {
     (void)arg;
     int64_t last_read = INT64_MIN / 2, last_alive = INT64_MIN / 2, last_log = INT64_MIN / 2, last_up = INT64_MIN / 2;
+    int64_t last_rtc = INT64_MIN / 2;
 #if CONFIG_HY_DEBUG_CONSOLE
     int64_t last_mv = INT64_MIN / 2;
 #endif
@@ -1122,6 +1124,12 @@ static void power_task(void *arg)
             hy_board_touch_cut_poll();   /* touch cut: the driver may release the reset line by itself */
         }
         int64_t mono = mono_s();
+        if (mono - last_rtc >= RTC_CHECK_S) {
+            /* the system time loses time in light sleep: keep it on the RTC (mono_s loses too, so in the sleep mode
+             * this runs somewhat less often than every RTC_CHECK_S of real time) */
+            last_rtc = mono;
+            hy_clock_rtc_check();
+        }
         if (mono - last_up >= UPTIME_SAVE_S) {   /* RTC memory, no flash write */
             last_up = mono;
             portENTER_CRITICAL(&s_mux);

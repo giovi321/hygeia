@@ -33,6 +33,19 @@ esp_err_t hy_clock_init(i2c_master_bus_handle_t bus);
 
 bool hy_clock_valid(void);
 
+/* System time further than this from the RTC is stepped to it by hy_clock_rtc_check */
+#define HY_CLOCK_RTC_TOLERANCE_MS 1500
+
+/*
+ * Keeps the system time on the RTC. The system time runs on the chip's own timers, which lose time in light sleep
+ * (about 40% of the sleep time on this board, 2026-12-08); the PCF85063 keeps time. Reads the RTC and, when the
+ * system time is more than HY_CLOCK_RTC_TOLERANCE_MS from the middle of the RTC second, steps it there and counts
+ * the step as a sync (sequence and jump) so the scheduler takes it like one; the last sync source and time are not
+ * changed and the RTC is not written. Nothing when the clock is invalid or the RTC read fails. Returns the step in
+ * seconds, 0 when none. Any task; serialised with hy_clock_set. The power task calls it every 10 s.
+ */
+int64_t hy_clock_rtc_check(void);
+
 /*
  * Set RTC (clears the oscillator-stop flag), system time and TZ (persisted in NVS).
  * posix_tz NULL keeps the current TZ. A non-NULL posix_tz that differs from the current one

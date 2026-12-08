@@ -189,6 +189,7 @@ Snoozes are not log entries; they are scheduler state, and are published as even
 - Sync sources, in priority: browser sync (manual button, and automatically when the web UI is opened and differs by more than 2 s), NTP when in client mode (on connect and every 6 h), manual set on the device
 - The web UI never changes the time zone on its own: when the browser's zone differs from the device's, it offers the change with one tap
 - Each sync writes the RTC and records the source and time; the web UI shows "synced X ago via Y"
+- The system time follows the RTC: every 10 s the firmware compares it with the PCF85063 and steps it to the middle of the RTC second when they differ by more than 1.5 s. The chip's own timers lose time in light sleep (about 40% of the sleep time, measured 2026-12-08: 7596 s behind after 5 days), the PCF85063 does not. The step counts as a sync for the scheduler but does not change the last sync source or time and does not write the RTC
 
 ## Power
 

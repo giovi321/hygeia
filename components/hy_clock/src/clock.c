@@ -60,6 +60,13 @@ static int64_t s_alarm_utc = ALARM_UNKNOWN;
 static volatile bool s_alarm_flag;
 static bool s_alarm_soft;   /* the flag was raised by hy_clock_alarm_set (target already due), not by the interrupt; under the mutex */
 
+/* Serialises a clock set (writes the RTC and the system time) with the RTC check (reads the RTC, steps the system
+ * time), so a check never steps the system time back to an RTC value read before a set */
+static StaticSemaphore_t s_set_mutex_buf;
+static SemaphoreHandle_t s_set_mutex;
+static uint32_t s_rtc_fixes;      /* RTC checks that stepped the system time; s_lock */
+static int64_t s_rtc_fix_total;   /* their steps added up, seconds; s_lock */
+static int64_t s_rtc_fix_last;   /* the last step, seconds; s_lock */
 static StaticSemaphore_t s_tz_mutex_buf;
 static SemaphoreHandle_t s_tz_mutex;
 
@@ -229,6 +236,16 @@ static void set_system_time(int64_t utc)
     settimeofday(&tv, NULL);
 }
 
+static void set_mutex_take(void)
+{
+    if (s_set_mutex) xSemaphoreTake(s_set_mutex, portMAX_DELAY);
+}
+
+static void set_mutex_give(void)
+{
+    if (s_set_mutex) xSemaphoreGive(s_set_mutex);
+}
+
 static void IRAM_ATTR rtc_int_isr(void *arg)
 {
     (void)arg;
@@ -265,6 +282,9 @@ esp_err_t hy_clock_init(i2c_master_bus_handle_t bus)
 {
     if (!s_alarm_mutex) {
         s_alarm_mutex = xSemaphoreCreateMutexStatic(&s_alarm_mutex_buf);
+    }
+    if (!s_set_mutex) {
+        s_set_mutex = xSemaphoreCreateMutexStatic(&s_set_mutex_buf);
     }
     if (!s_tz_mutex) {
         s_tz_mutex = xSemaphoreCreateRecursiveMutexStatic(&s_tz_mutex_buf);
@@ -333,8 +353,10 @@ esp_err_t hy_clock_set(int64_t utc, const char *posix_tz, const char *source)
     if (!hy_clock_is_plausible(utc, false, HY_BUILD_EPOCH)) {
         return ESP_ERR_INVALID_ARG;
     }
+    set_mutex_take();
     esp_err_t err = pcf85063_write(utc);
     if (err != ESP_OK) {
+        set_mutex_give();
         ESP_LOGE(TAG, "RTC write: %s", esp_err_to_name(err));
         return err;
     }
@@ -351,6 +373,7 @@ esp_err_t hy_clock_set(int64_t utc, const char *posix_tz, const char *source)
     s_sync_jump = jump;
     s_sync_seq++;
     portEXIT_CRITICAL(&s_lock);
+    set_mutex_give();
     /* The zone is in force even if persisting it fails. A differing POSIX string records a
      * change and clears the IANA name; an unchanged one keeps the name. */
     hy_tzchange_t ch;
@@ -539,6 +562,50 @@ void hy_clock_last_sync(char *src, size_t src_len, int64_t *at)
     portEXIT_CRITICAL(&s_lock);
 }
 
+int64_t hy_clock_rtc_check(void)
+{
+    if (!hy_clock_valid()) {
+        return 0;
+    }
+    set_mutex_take();
+    pcf85063_time_t t;
+    esp_err_t err = pcf85063_read(&t);
+    if (err != ESP_OK || !t.decoded || t.osc_stopped || !hy_clock_is_plausible(t.epoch, false, HY_BUILD_EPOCH)) {
+        set_mutex_give();
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "rtc check: read %s", esp_err_to_name(err));
+        } else {
+            ESP_LOGW(TAG, "rtc check: RTC time not usable (decoded %d, osc_stopped %d), system time kept", t.decoded,
+                     t.osc_stopped);
+        }
+        return 0;
+    }
+    struct timeval now;
+    gettimeofday(&now, NULL);
+    /* The RTC counts whole seconds, so its time lies anywhere in [t.epoch, t.epoch + 1): compare with the middle */
+    int64_t now_ms = (int64_t)now.tv_sec * 1000 + now.tv_usec / 1000;
+    int64_t rtc_ms = t.epoch * 1000 + 500;
+    int64_t diff_ms = rtc_ms - now_ms;
+    if (diff_ms > -HY_CLOCK_RTC_TOLERANCE_MS && diff_ms < HY_CLOCK_RTC_TOLERANCE_MS) {
+        set_mutex_give();
+        return 0;
+    }
+    int64_t step = (diff_ms >= 0 ? diff_ms + 500 : diff_ms - 500) / 1000;
+    struct timeval tv = { .tv_sec = (time_t)t.epoch, .tv_usec = 500000 };
+    settimeofday(&tv, NULL);
+    portENTER_CRITICAL(&s_lock);
+    s_sync_jump = step;
+    s_sync_seq++;   /* the scheduler treats the step like a sync: no monotonic hold-back */
+    s_rtc_fixes++;
+    s_rtc_fix_total += step;
+    s_rtc_fix_last = step;
+    portEXIT_CRITICAL(&s_lock);
+    set_mutex_give();
+    ESP_LOGI(TAG, "rtc check: system time stepped %+lld s to the RTC (%lld ms off)", (long long)step,
+             (long long)diff_ms);
+    return step;
+}
+
 void hy_clock_report(void)
 {
     pcf85063_time_t t;
@@ -570,6 +637,12 @@ void hy_clock_report(void)
     uint32_t seq = hy_clock_sync_seq(&jump);
     ESP_LOGI(TAG, "valid=%d last_sync_source=%s last_sync_utc=%lld sync_seq=%u jump=%lld",
              hy_clock_valid(), src[0] ? src : "none", (long long)at, (unsigned)seq, (long long)jump);
+    portENTER_CRITICAL(&s_lock);
+    uint32_t fixes = s_rtc_fixes;
+    int64_t total = s_rtc_fix_total, last = s_rtc_fix_last;
+    portEXIT_CRITICAL(&s_lock);
+    ESP_LOGI(TAG, "rtc checks that stepped the system time since boot: %u, total %+lld s, last %+lld s",
+             (unsigned)fixes, (long long)total, (long long)last);
     hy_tzchange_t ch;
     if (hy_clock_last_tzchange(&ch)) {
         ESP_LOGI(TAG, "tz change at=%lld old=%s new=%s", (long long)ch.at, ch.old_tz, ch.new_tz);

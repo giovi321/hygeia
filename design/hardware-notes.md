@@ -100,6 +100,8 @@ Verified on the board from the serial log, 2026-10-28.
 - RTC kept time over 74 s with USB unplugged and the battery connected, device off (`osc_stopped=0` afterwards)
 - Not tested: time kept with no battery and no USB. Whether the board has a backup supply for the PCF85063 is unknown; the firmware's "Set the time" flow covers the case where it does not
 
+- System time in light sleep (2026-12-08, f1e1718 after 9.4 days up): the system time was 7596 s behind the PC while the PCF85063 was 40 s behind (set by hand on 2026-12-03, so up to a minute of that is the manual set). Awake on USB the offset did not move over 5 minutes. The loss comes from light sleep: about 15,200 s lost against 37,063 s spent in light sleep since boot, about 40%. The firmware now checks the system time against the RTC every 10 s (`hy_clock_rtc_check`) and steps it when it is more than 1.5 s off; `clock` prints the number of steps and their total
+
 ## RTC alarm
 
 Verified on the board, 2026-10-28 (serial) and 2026-10-29 (by hand, build 5867131).

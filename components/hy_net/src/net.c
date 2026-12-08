@@ -1272,6 +1272,19 @@ static void debug_status(void)
     for (size_t i = 0; i < n; i++) {
         printf("wifi: known %u '%s' last_ok %" PRIu32 "\n", (unsigned)i, k[i].ssid, k[i].last_ok);
     }
+    /* SNTP: whether the server name resolved (0.0.0.0: DNS not answered yet or failed) and the reachability shift
+     * register of the last 8 polls (0: no reply to any) */
+    if (r.sntp_on) {
+        const ip_addr_t *sa = esp_sntp_getserver(0);
+        char ip[IPADDR_STRLEN_MAX] = "0.0.0.0";
+        if (sa) {
+            ipaddr_ntoa_r(sa, ip, sizeof ip);
+        }
+        printf("ntp: server %s (%s), reachability 0x%02x, sync status %d\n", NTP_SERVER, ip,
+               (unsigned)esp_sntp_getreachability(0), (int)sntp_get_sync_status());
+    } else {
+        printf("ntp: not running\n");
+    }
 }
 
 /* Read without the task's cooperation: a snapshot for the console, fields may be one tick apart. */
