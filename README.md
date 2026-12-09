@@ -19,7 +19,7 @@
 
 Hygeia is ESP32-S3 firmware for the Waveshare ESP32-S3-Touch-AMOLED-2.16 that reminds you about medicine doses and logs them. Logging a dose is one tap on a tile. At scheduled times the screen shows a full-screen card and plays a chime. It works with no network, no account and no cloud. Wi-Fi and a web UI served by the device are optional.
 
-This is a pre-release. MQTT, Home Assistant discovery and webhooks are built. The documentation is at [giovi321.github.io/hygeia](https://giovi321.github.io/hygeia/); the sources of the pages are in [`docs/src/content/docs`](docs/src/content/docs).
+Tagged releases are published on GitHub. MQTT, Home Assistant discovery and webhooks are built. The documentation is at [giovi321.github.io/hygeia](https://giovi321.github.io/hygeia/); the sources of the pages are in [`docs/src/content/docs`](docs/src/content/docs).
 
 <p align="center">
   <img src="docs/public/assets/mockups/01-home.png" alt="Design mockup of the Home screen" width="280" />
@@ -65,7 +65,15 @@ MQTT, Home Assistant discovery and webhooks are set up in the web UI only, not o
 
 ## Quick start
 
-You need ESP-IDF v6.0.2 and the board connected over USB-C.
+Connect the board over USB-C and open the [web flasher](https://giovi321.github.io/hygeia/getting-started/install/) in Chrome or Edge. It installs the latest release from the browser and keeps settings, medicines and the log unless you choose to erase the device.
+
+Without a Web Serial browser, download `hygeia-full.hex` from the [latest release](https://github.com/giovi321/hygeia/releases/latest) and flash it with esptool 5 or later:
+
+```bash
+python -m esptool --chip esp32s3 write-flash 0x0 hygeia-full.hex
+```
+
+To build from source you need ESP-IDF v6.0.2:
 
 ```powershell
 & $env:USERPROFILE\esp-idf-v6.0.2\export.ps1

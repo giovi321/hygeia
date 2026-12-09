@@ -68,7 +68,7 @@ npm run dev
 npm run build
 ```
 
-The site is built for `https://giovi321.github.io/hygeia/`. The `docs.yml` workflow builds it on every push and pull request that touches `docs/`, and deploys it to GitHub Pages on push to `main` once the repository is public.
+The site is built for `https://giovi321.github.io/hygeia/`. The `docs.yml` workflow builds it on every push and pull request that touches `docs/` or the flasher script, and deploys it to GitHub Pages from `main` only. It also rebuilds and deploys after the `ci` workflow finishes a run for a version tag, so the web flasher serves the new release. Before the Astro build it downloads `hygeia-full.hex` and `SHA256SUMS` from the latest release, checks the checksum and splits the file into the four flasher parts with `tools/hex_split.py`, which writes them and `manifest.json` to `docs/public/flasher/` (git-ignored). Without a release the Install page shows that the flasher is unavailable. Test the script with `python -m unittest tools/test_hex_split.py`.
 
 ## Conventions
 

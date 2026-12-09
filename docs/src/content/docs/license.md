@@ -61,6 +61,8 @@ Fetched at build time by the ESP-IDF component manager, not stored in the reposi
 | espressif/libpng | 1.6.59 | PNG Reference Library License |
 | espressif/zlib | 1.3.2~2 | zlib license |
 
+A firmware image built from this repository contains LVGL, the Montserrat and Inter fonts, ESP-IDF code and the other components that the linker keeps. Their notices apply to that image.
+
 The web flasher on the [Install from the browser](../getting-started/install/) page bundles these npm packages into the documentation site. The versions are pinned in `docs/package-lock.json`:
 
 | Component | Version | License |
@@ -73,5 +75,3 @@ The web flasher on the [Install from the browser](../getting-started/install/) p
 | atob-lite | 2.0.0 | MIT |
 | pako | 2.2.0 | MIT and zlib license |
 | tslib | 2.8.1 | 0BSD |
-
-A firmware image built from this repository contains LVGL, the Montserrat and Inter fonts, ESP-IDF code and the other components that the linker keeps. Their notices apply to that image.

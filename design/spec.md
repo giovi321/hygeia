@@ -418,7 +418,7 @@ Release artefacts:
 - `hygeia.bin`: application image, for the web UI update and the GitHub update
 - `hygeia-full.hex`: bootloader, partition table, otadata and application as an Intel HEX file, flashed with `esptool write-flash 0x0 hygeia-full.hex` (esptool 5 or later, as installed by ESP-IDF v6.0.2) for a first install. HEX leaves the gaps between regions unwritten, so flashing it writes nothing inside the NVS and storage partitions: settings, medicines and the log survive a full reflash
 - `SHA256SUMS`: SHA-256 of both. The device's GitHub update depends on the names `hygeia.bin` and `SHA256SUMS`
-- `hygeia-<ver>-factory.bin` (planned, CI does not publish it yet): full image including an empty storage partition, for first install or a deliberate wipe; the docs label it as erasing all data
+- Web flasher (decided by the owner on 2026-12-09, replacing the planned factory image): an Install page on the docs site with ESP Web Tools, bundled as an npm dependency. The docs workflow downloads `hygeia-full.hex` and `SHA256SUMS` from the latest release, checks the checksum and splits the HEX into bootloader, partition table, otadata and app with `tools/hex_split.py`, which fails the build if the regions are not at 0x0, 0x8000, 0x19000 and 0x20000 or the app is empty. Without erase it writes only those four regions, so settings, medicines and the log survive. Its erase option is the deliberate wipe and the page says it deletes all data. No factory image is published
 - Store and settings carry a schema version; migrations run on boot after an update, with a backup of the old files kept until the next successful boot
 
 ## Repository and publishing
@@ -428,8 +428,8 @@ Release artefacts:
 - Nothing personal in the repo. Examples use generic medicines (Antibiotic, Vitamin D, Magnesium), `HomeNet`, `broker.lan`, `n8n.lan`. Secrets never in source; `secrets*.h`, `.env`, `sdkconfig` gitignored
 - Git identity `giovi321`, no surname, no real email
 - README in the Asclepius format: centred logo, badges (CI, docs, license), "Read the docs" button, short not-a-medical-device note, plain-language intro, mockup images, quick start (flash a release with esptool or the web flasher, first boot, AP QR), what it does, hardware, tech stack, development, license
-- Docs: Astro Starlight in `docs/`, same setup as Asclepius (`site: https://giovi321.github.io`, `base: /hygeia`), sections Getting started (flashing, first boot, Wi-Fi), User guide (home, logging, reminders, history, gestures, travel and time zones, battery), Web UI, Integrations (MQTT, Home Assistant, webhooks with an n8n example), Hardware notes, Architecture, REST API, Development, Troubleshooting. `docs.yml` workflow present but manual-only (`workflow_dispatch`) until the repo is public, because GitHub Pages does not publish from a private repo on the free plan
-- CI: GitHub Actions building the firmware in the official ESP-IDF container, building the web UI, running host unit tests; release workflow attaches merged `.bin` files
+- Docs: Astro Starlight in `docs/`, same setup as Asclepius (`site: https://giovi321.github.io`, `base: /hygeia`), sections Getting started (flashing, first boot, Wi-Fi), User guide (home, logging, reminders, history, gestures, travel and time zones, battery), Web UI, Integrations (MQTT, Home Assistant, webhooks with an n8n example), Hardware notes, Architecture, REST API, Development, Troubleshooting. `docs.yml` builds on pushes and pull requests that touch the docs and deploys to GitHub Pages from `main` only; it also redeploys after a `ci` run for a version tag (through `workflow_run`), so the web flasher serves the latest release
+- CI: GitHub Actions building the firmware in the official ESP-IDF container, building the web UI, running host unit tests; a version tag publishes a release with `hygeia.bin`, `hygeia-full.hex` and `SHA256SUMS`
 - Logo kit already in `docs/public/assets/` (decided: "dose dial", slate #495155 ring and crimson #8E4449 capsule; on black #D9DAD6 and #D0646B)
 
 ## Testing
@@ -465,5 +465,5 @@ These are my calls; flag any you disagree with.
 13. A dose taken after "missed" but before the next occurrence turns the missed entry into a late taken entry
 14. Periods while off, flat or with an invalid clock are recorded as untracked, not missed, and excluded from adherence
 15. MQTT topics and HA ids keyed by medicine id; codes limited to A–Z and 0–9
-16. Web UI embedded in the firmware; updates and reflashes never touch the log; a separate factory image wipes
+16. Web UI embedded in the firmware; updates and reflashes never touch the log; the web flasher's erase option is the deliberate wipe (no factory image)
 17. Time-zone table in firmware so the zone can be changed on the device offline
