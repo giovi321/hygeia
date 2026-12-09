@@ -1,0 +1,61 @@
+---
+// The flasher files are written to public/flasher/ by the docs workflow from
+// the latest release (tools/hex_split.py). Without them, show that the flasher
+// is unavailable instead of a button that would fail.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const manifestPath = join(process.cwd(), 'public', 'flasher', 'manifest.json');
+let version: string | null = null;
+if (existsSync(manifestPath)) {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'));
+  version = typeof manifest.version === 'string' ? manifest.version : null;
+}
+const manifestUrl = `${import.meta.env.BASE_URL.replace(/\/$/, '')}/flasher/manifest.json`;
+---
+
+{version ? (
+  <div class="hy-flasher">
+    <p>Firmware version: <strong>{version}</strong></p>
+    <esp-web-install-button manifest={manifestUrl}>
+      <button slot="activate" type="button" class="hy-flasher-button">Connect and install</button>
+      <p slot="unsupported">
+        This browser cannot reach a serial port. Open this page in Chrome or Edge on a computer, or use
+        esptool as described below.
+      </p>
+      <p slot="not-allowed">The installer works only on an HTTPS page.</p>
+    </esp-web-install-button>
+  </div>
+) : (
+  <div class="hy-flasher">
+    <p>
+      The web flasher is not available in this build of the documentation: no release was found when the
+      site was built. Use esptool as described below.
+    </p>
+  </div>
+)}
+
+<script>
+  import 'esp-web-tools/dist/install-button.js';
+</script>
+
+<style>
+  .hy-flasher {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1rem 1.25rem;
+  }
+  .hy-flasher-button {
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    padding: 0.6rem 1.4rem;
+    color: #fff;
+    background-color: #8e4449;
+    border: none;
+    border-radius: 0.4rem;
+  }
+  .hy-flasher-button:hover {
+    background-color: #a3505a;
+  }
+</style>

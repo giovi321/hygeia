@@ -17,3 +17,6 @@ pnpm-debug.log*
 
 # macOS-specific files
 .DS_Store
+
+# web flasher files, written by the docs workflow from the latest release
+public/flasher/

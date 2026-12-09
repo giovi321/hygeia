@@ -29,6 +29,7 @@ export default defineConfig({
           label: 'Getting started',
           items: [
             { label: 'Hardware', link: '/getting-started/hardware/' },
+            { label: 'Install from the browser', link: '/getting-started/install/' },
             { label: 'Build and flash', link: '/getting-started/flashing/' },
             { label: 'First boot', link: '/getting-started/first-boot/' },
             { label: 'Wi-Fi setup', link: '/getting-started/wifi/' },

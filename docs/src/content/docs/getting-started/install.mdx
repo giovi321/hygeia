@@ -1,0 +1,55 @@
+---
+title: Install from the browser
+description: Flash the latest Hygeia release to the board from Chrome or Edge, without installing any tools.
+---
+
+import WebFlasher from '../../../components/WebFlasher.astro';
+
+This page flashes the latest stable release of Hygeia to the board over USB, straight from the browser. It uses [ESP Web Tools](https://esphome.github.io/esp-web-tools/) and the Web Serial API, so it needs Chrome or Edge on a computer. In a browser without Web Serial the button is replaced by a note.
+
+<WebFlasher />
+
+## Before you start
+
+- Connect the board with a USB-C data cable to its USB port. Some cables carry only power and the board does not show up
+- Close any serial monitor or other program that has the port open, for example `idf.py monitor`
+- On Windows and macOS the board appears without a driver. On Linux your user needs access to the serial device, usually through the `dialout` group
+
+## Install
+
+1. Select Connect and install, then pick the board in the browser's port list. On Windows it is a COM port, on Linux `/dev/ttyACM0` or similar
+2. Choose Install. The installer asks whether to erase the device first. Leave it off to keep your data (see below)
+3. Wait until the installer reports that it is done, then close the dialog. The board restarts with the new firmware. If the screen stays dark, press PWR
+
+On a new board, the device shows the "Set the time" screen next. Continue with [First boot](../first-boot/).
+
+## What gets written
+
+Without erase, the installer writes four regions and nothing else:
+
+| Part | Offset |
+|---|---|
+| Bootloader | `0x0` |
+| Partition table | `0x8000` |
+| otadata | `0x19000` |
+| Application | `0x20000` |
+
+Settings (NVS) and the storage partition with the medicines and the log are not touched, so they survive the install. The device starts from the application slot `ota_0`. This is the same as flashing `hygeia-full.hex` with esptool.
+
+With erase, the installer wipes the whole flash before writing. Settings, Wi-Fi credentials, paired browsers, medicines and the log are all deleted, and the device starts like a new one. Use it only when you want a clean device. Export a backup in the web UI first if you want to keep anything (see [Backup](../../user-guide/web-ui/#backup)).
+
+The flasher writes the bootloader as well, so it counts as the first install over USB that the rollback feature needs (see [Build and flash](../flashing/#flash-layout)). Later updates can go through the web UI.
+
+## If the board is not found or the install stops
+
+GPIO 0 is a strapping pin. To enter ROM download mode, hold BOOT while connecting USB or pressing PWR, then release it after the reset. Then select Connect and install again. This also helps with a device that keeps powering off.
+
+## Fallback: esptool
+
+If the browser cannot flash the board, download `hygeia-full.hex` from the [latest release](https://github.com/giovi321/hygeia/releases/latest) and flash it with esptool 5 or later:
+
+```bash
+python -m esptool --chip esp32s3 write-flash 0x0 hygeia-full.hex
+```
+
+It writes the same four regions as the web flasher without erase, and keeps settings, medicines and the log. See [Firmware downloads](../flashing/#firmware-downloads) for details and checksums.
