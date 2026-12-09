@@ -4,12 +4,23 @@ on:
   push:
     paths:
       - "docs/**"
+      - "tools/hex_split.py"
+      - "tools/test_hex_split.py"
       - ".github/workflows/docs.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "tools/hex_split.py"
+      - "tools/test_hex_split.py"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
+  # Rebuild after a release so the web flasher serves the new firmware. A
+  # release created with GITHUB_TOKEN raises no release event, so this follows
+  # the ci workflow instead. workflow_run runs on the default branch, so the
+  # main-only deploy rule below still holds.
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
 
 permissions:
   contents: read
@@ -22,6 +33,12 @@ concurrency:
 
 jobs:
   build:
+    # From ci, only a successful run for a pushed version tag counts.
+    if: >-
+      ${{ github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')) }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -33,6 +50,33 @@ jobs:
         with:
           node-version: "22"
           check-latest: true
+
+      - name: Test the HEX split script
+        working-directory: .
+        run: python3 -m unittest tools/test_hex_split.py
+
+      # The browser cannot download release assets from GitHub (no CORS), so
+      # the flasher files are served from the site itself. Without a release
+      # the Install page says the flasher is unavailable.
+      - name: Prepare the web flasher from the latest release
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if ! tag=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2> "$RUNNER_TEMP/err.txt"); then
+            if grep -q "release not found" "$RUNNER_TEMP/err.txt"; then
+              echo "::notice::No release found; the web flasher is shown as unavailable"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/err.txt" >&2
+            exit 1
+          fi
+          dl="$(mktemp -d)"
+          gh release download "$tag" --repo "$REPO" -p hygeia-full.hex -p SHA256SUMS -D "$dl"
+          python3 -I tools/hex_split.py --sha256sums "$dl/SHA256SUMS" --version "$tag" \
+            "$dl/hygeia-full.hex" docs/public/flasher | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Install dependencies
         run: npm ci
