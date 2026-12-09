@@ -423,7 +423,7 @@ Release artefacts:
 
 ## Repository and publishing
 
-- Name `hygeia`, owner `giovi321`, private until stable
+- Name `hygeia`, owner `giovi321`, public
 - License CC BY-NC-SA 4.0 for everything (decided). README states the project is source-available for non-commercial use, not open source
 - Nothing personal in the repo. Examples use generic medicines (Antibiotic, Vitamin D, Magnesium), `HomeNet`, `broker.lan`, `n8n.lan`. Secrets never in source; `secrets*.h`, `.env`, `sdkconfig` gitignored
 - Git identity `giovi321`, no surname, no real email
