@@ -163,7 +163,8 @@ static esp_err_t h_cabinet_samples(web_req_t *r)
         }
     }
     for (size_t i = 0; ok && i < nrec; i++) {
-        hy_cab_csv_meta_t meta = {.at = rec[i].at, .dist = rec[i].dist, .thr = rec[i].thr, .match = rec[i].match};
+        hy_cab_csv_meta_t meta = {.at = rec[i].at, .dist = rec[i].dist, .thr = rec[i].thr, .match = rec[i].match,
+                                .result = rec[i].res};
         ok = send_seq(req, buf, &rec[i].seq, rec[i].kind == HY_CAB_REC_TEST ? "test" : "live", (int)i, &meta);
     }
     if (ok) {

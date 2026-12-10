@@ -375,6 +375,7 @@ static void capture_done(hy_cap_res_t res, bool test)
     r->dist = dist;
     r->thr = thr;
     r->match = match;
+    r->res = res;
     r->seq = s_cap.seq;
     s_rec_w = (uint8_t)((s_rec_w + 1) % HY_CAB_RECENT_N);
     if (s_rec_n < HY_CAB_RECENT_N) {

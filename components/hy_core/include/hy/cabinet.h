@@ -144,8 +144,8 @@ size_t   hy_cab_encode(const hy_cab_model_t *m, int64_t created, uint8_t *buf, s
 hy_err_t hy_cab_decode(const uint8_t *buf, size_t len, hy_cab_model_t *m, int64_t *created);
 /* Per-capture columns of a live or test capture: at is UTC epoch seconds (0 when the clock was invalid), dist is
    infinity when there is no model or the capture was not done. A teach take passes NULL and gets empty columns. */
-typedef struct { int64_t at; float dist, thr; bool match; } hy_cab_csv_meta_t;
-/* One CSV block for a sequence: rows "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr
+typedef struct { int64_t at; float dist, thr; bool match; hy_cap_res_t result; } hy_cab_csv_meta_t;
+/* One CSV block for a sequence: rows "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr,result
 " (no header), t_ms from
    the first sample. Returns the bytes written (the text is also NUL-terminated), 0 if max is too short. */
 size_t   hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
@@ -154,7 +154,7 @@ size_t   hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, cons
 " with the same columns. */
 size_t   hy_cab_csv_rest(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
                          char *buf, size_t max);
-#define  HY_CAB_CSV_HEADER "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr\n"
+#define  HY_CAB_CSV_HEADER "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr,result\n"
 
 
 /* The runner's state as the web UI and the screens read it (hy_cab_run_status), and one recent Taught capture
@@ -165,7 +165,7 @@ typedef struct { bool taught; int64_t taught_at; uint8_t mode; bool live, testin
 
 typedef enum { HY_CAB_REC_LIVE = 0, HY_CAB_REC_TEST } hy_cab_rec_kind_t;
 /* One recent Taught capture. at: epoch s (0 when the clock was not valid); dist INFINITY when a gate rejected it. */
-typedef struct { uint8_t kind; int64_t at; float dist, thr; bool match; hy_cab_seq_t seq; } hy_cab_recent_t;
+typedef struct { uint8_t kind; int64_t at; float dist, thr; bool match; hy_cap_res_t res; hy_cab_seq_t seq; } hy_cab_recent_t;
 
 /* Events of the runner, in the order of the name list in cabinet_run.c: never reorder, append only. */
 typedef enum { HY_CABEV_REACT = 0, HY_CABEV_MATCH, HY_CABEV_OTHER, HY_CABEV_TOO_SMALL, HY_CABEV_TOO_LONG,
