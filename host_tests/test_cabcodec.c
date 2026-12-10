@@ -359,14 +359,30 @@ void test_cab_csv_rows(void)
     q.n = 2;
     q.s[0] = (hy_imu6_t){ { 12, -1000, 5 }, { 0, 0, 0 } };
     q.s[1] = (hy_imu6_t){ { -30, -985, -7 }, { 15, -240, 3 } };
-    char out[128];
-    size_t n = hy_cab_csv_rows(&q, "teach", 2, out, sizeof out);
-    const char *want = "teach,2,0,12,-1000,5,0,0,0\nteach,2,20,-30,-985,-7,15,-240,3\n";
+    char out[256];
+    size_t n = hy_cab_csv_rows(&q, "teach", 2, NULL, out, sizeof out);
+    const char *want = "teach,2,0,12,-1000,5,0,0,0,,,,\nteach,2,20,-30,-985,-7,15,-240,3,,,,\n";
     TEST_ASSERT_EQUAL_UINT32(strlen(want), n);
     TEST_ASSERT_EQUAL_STRING(want, out);
-    TEST_ASSERT_EQUAL_UINT32(0, hy_cab_csv_rows(&q, "teach", 2, out, strlen(want)));   /* no room for the NUL */
-    TEST_ASSERT_EQUAL_UINT32(strlen(want), hy_cab_csv_rows(&q, "teach", 2, out, strlen(want) + 1));
-    TEST_ASSERT_EQUAL_STRING("kind,take,t_ms,ax,ay,az,gx,gy,gz\n", HY_CAB_CSV_HEADER);
+    TEST_ASSERT_EQUAL_UINT32(0, hy_cab_csv_rows(&q, "teach", 2, NULL, out, strlen(want)));   /* no room for the NUL */
+    TEST_ASSERT_EQUAL_UINT32(strlen(want), hy_cab_csv_rows(&q, "teach", 2, NULL, out, strlen(want) + 1));
+    TEST_ASSERT_EQUAL_STRING("kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr\n", HY_CAB_CSV_HEADER);
+
+    /* a live capture: time, match, distance and threshold on every row and on its rest row */
+    q.rest = (hy_accel_t){1, -2, 3};
+    hy_cab_csv_meta_t m = {.at = 1782000100, .dist = 0.5f, .thr = 0.75f, .match = true};
+    hy_cab_csv_rest(&q, "live", 4, &m, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("rest_live,4,0,1,-2,3,0,0,0,1782000100,1,0.500,0.750\n", out);
+    hy_cab_csv_rows(&q, "live", 4, &m, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("live,4,0,12,-1000,5,0,0,0,1782000100,1,0.500,0.750\n"
+                             "live,4,20,-30,-985,-7,15,-240,3,1782000100,1,0.500,0.750\n", out);
+    printf("%s", out);
+    /* no clock and no distance: both empty */
+    m = (hy_cab_csv_meta_t){.at = 0, .dist = INFINITY, .thr = 0.0f, .match = false};
+    hy_cab_csv_rest(&q, "test", 0, &m, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("rest_test,0,0,1,-2,3,0,0,0,,0,,0.000\n", out);
+    hy_cab_csv_rest(&q, "teach", 1, NULL, out, sizeof out);
+    TEST_ASSERT_EQUAL_STRING("rest_teach,1,0,1,-2,3,0,0,0,,,,\n", out);
 }
 
 static void path_of(const char *rel, char *out, size_t n) { snprintf(out, n, "%s/%s", base, rel); }

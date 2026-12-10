@@ -122,20 +122,20 @@ static esp_err_t h_cabinet_forget(web_req_t *r)
 }
 
 /* Sends the rest row and the rows of one sequence as one chunk. The rest row is keyed by (kind, take) like the
- * sample rows, so a teach take and a live capture with the same number keep their own rests. */
-static bool send_seq(httpd_req_t *req, char *buf, const hy_cab_seq_t *q, const char *kind, int take)
+ * sample rows, so a teach take and a live capture with the same number keep their own rests. meta is NULL for a
+ * teach take. */
+static bool send_seq(httpd_req_t *req, char *buf, const hy_cab_seq_t *q, const char *kind, int take,
+                     const hy_cab_csv_meta_t *meta)
 {
-    char rest_kind[16];
-    snprintf(rest_kind, sizeof rest_kind, "rest_%s", kind);
-    int h = snprintf(buf, CSV_CHUNK_MAX, "%s,%d,0,%d,%d,%d,0,0,0\n", rest_kind, take, q->rest.x, q->rest.y, q->rest.z);
-    if (h < 0 || h >= CSV_CHUNK_MAX) {
+    size_t h = hy_cab_csv_rest(q, kind, take, meta, buf, CSV_CHUNK_MAX);
+    if (h == 0) {
         return false;
     }
-    size_t n = hy_cab_csv_rows(q, kind, take, buf + h, CSV_CHUNK_MAX - (size_t)h);
+    size_t n = hy_cab_csv_rows(q, kind, take, meta, buf + h, CSV_CHUNK_MAX - h);
     if (n == 0 && q->n > 0) {
         return false;
     }
-    return httpd_resp_send_chunk(req, buf, (ssize_t)((size_t)h + n)) == ESP_OK;
+    return httpd_resp_send_chunk(req, buf, (ssize_t)(h + n)) == ESP_OK;
 }
 
 static esp_err_t h_cabinet_samples(web_req_t *r)
@@ -159,11 +159,12 @@ static esp_err_t h_cabinet_samples(web_req_t *r)
     bool ok = httpd_resp_send_chunk(req, HY_CAB_CSV_HEADER, HTTPD_RESP_USE_STRLEN) == ESP_OK;
     if (m->valid) {
         for (int i = 0; ok && i < m->n; i++) {
-            ok = send_seq(req, buf, &m->take[i], "teach", i);
+            ok = send_seq(req, buf, &m->take[i], "teach", i, NULL);
         }
     }
     for (size_t i = 0; ok && i < nrec; i++) {
-        ok = send_seq(req, buf, &rec[i].seq, rec[i].kind == HY_CAB_REC_TEST ? "test" : "live", (int)i);
+        hy_cab_csv_meta_t meta = {.at = rec[i].at, .dist = rec[i].dist, .thr = rec[i].thr, .match = rec[i].match};
+        ok = send_seq(req, buf, &rec[i].seq, rec[i].kind == HY_CAB_REC_TEST ? "test" : "live", (int)i, &meta);
     }
     if (ok) {
         ok = httpd_resp_send_chunk(req, NULL, 0) == ESP_OK;

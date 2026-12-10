@@ -346,7 +346,7 @@ REST API (JSON):
 | `POST /api/update/install` | download and install the checked release, body `{"version":"vX.Y.Z"}` |
 | `GET /api/cabinet` | Cabinet open state: teach status, test counter |
 | `POST /api/cabinet/test` | start or stop test mode, body `{"on":true}` or `{"on":false}` |
-| `GET /api/cabinet/samples.csv` | download the taught takes and the recent test and live captures as CSV |
+| `GET /api/cabinet/samples.csv` | download the taught takes and the recent test and live captures as CSV; columns `kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr`, the last four empty for taught takes, `at` empty without a valid clock, `dist` empty when not computed |
 | `DELETE /api/cabinet/teach` | forget the taught movement |
 | `GET /ws` | WebSocket event stream |
 

@@ -142,10 +142,19 @@ size_t   hy_cab_encode(const hy_cab_model_t *m, int64_t created, uint8_t *buf, s
    version. On success m is valid, m->n is the file's takes field, each take's
    has_gyro comes from the file's flag, and *created (may be NULL) is set. On failure m->valid is false. */
 hy_err_t hy_cab_decode(const uint8_t *buf, size_t len, hy_cab_model_t *m, int64_t *created);
-/* One CSV block for a sequence: rows "kind,take,t_ms,ax,ay,az,gx,gy,gz\n" (no header), t_ms from the first
-   sample. Returns the bytes written (the text is also NUL-terminated), 0 if max is too short. */
-size_t   hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, char *buf, size_t max);
-#define  HY_CAB_CSV_HEADER "kind,take,t_ms,ax,ay,az,gx,gy,gz\n"
+/* Per-capture columns of a live or test capture: at is UTC epoch seconds (0 when the clock was invalid), dist is
+   infinity when there is no model or the capture was not done. A teach take passes NULL and gets empty columns. */
+typedef struct { int64_t at; float dist, thr; bool match; } hy_cab_csv_meta_t;
+/* One CSV block for a sequence: rows "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr
+" (no header), t_ms from
+   the first sample. Returns the bytes written (the text is also NUL-terminated), 0 if max is too short. */
+size_t   hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
+                         char *buf, size_t max);
+/* The rest row "rest_<kind>,take,0,rx,ry,rz,0,0,0,at,match,dist,thr
+" with the same columns. */
+size_t   hy_cab_csv_rest(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
+                         char *buf, size_t max);
+#define  HY_CAB_CSV_HEADER "kind,take,t_ms,ax,ay,az,gx,gy,gz,at,match,dist,thr\n"
 
 
 /* The runner's state as the web UI and the screens read it (hy_cab_run_status), and one recent Taught capture
