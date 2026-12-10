@@ -81,7 +81,7 @@ If the file holds settings or Wi-Fi networks, a box offers to apply them too. Th
 
 ## Firmware
 
-The page shows the installed version and offers two ways to update.
+The page shows the installed version, the API number and the short git commit the firmware was built from, for example "Version v0.5.0 (API 1), commit 5bc097e". The commit links to that commit on GitHub. A build from a tree with uncommitted changes adds "(modified)". Older firmware and builds made outside git show no commit. The page offers two ways to update.
 
 ### Update from GitHub
 

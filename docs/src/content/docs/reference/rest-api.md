@@ -87,7 +87,7 @@ When a teach, check or test starts or ends, or a request starts or stops one, th
 
 | Route | Use |
 |---|---|
-| `GET /api/info` | name, firmware version, `api`, clock state, `paired`, `repo` (the GitHub repository the device updates from) (open) |
+| `GET /api/info` | name, firmware version, `api`, clock state, `paired`, `repo` (the GitHub repository the device updates from), `commit` (the 40-character git commit of the build, left out when the build had no git information) and `dirty` (`true` only when the tree had uncommitted changes at build time) (open) |
 | `POST /api/pair/start`, `POST /api/pair` | pairing (open) |
 | `GET /api/browsers`, `DELETE /api/browsers` | list and forget paired browsers |
 | `GET /api/state` | everything the dashboard needs |

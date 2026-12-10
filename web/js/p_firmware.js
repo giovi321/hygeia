@@ -8,6 +8,18 @@ HY.settingsLinks.push({ href: "#/settings/firmware", text: "Firmware", note: "Ve
   var POLL_LIMIT_MS = 60000;
   var ROLLBACK_S = 150;
 
+  // "Version v0.5.0 (API 1), commit 5bc097e": the commit links to GitHub. Nothing extra when the device sends no commit.
+  function showVersion(el, i) {
+    var kids = ["Version " + (i.fw || "unknown") + (i.api ? " (API " + i.api + ")" : "")];
+    var c = typeof i.commit === "string" && /^[0-9a-f]{7,40}$/.test(i.commit) ? i.commit : "";
+    if (c) {
+      kids.push(", commit ", HY.h("a", { href: "https://github.com/giovi321/hygeia/commit/" + c, target: "_blank", rel: "noopener" }, c.slice(0, 7)));
+      if (i.dirty) { kids.push(" (modified)"); }
+    }
+    el.textContent = "";
+    HY._add(el, kids);
+  }
+
   function mb(n) { return (n / 1048576).toFixed(1) + " MB"; }
 
   HY.route("/settings/firmware", function (params, view) {
@@ -65,7 +77,7 @@ HY.settingsLinks.push({ href: "#/settings/firmware", text: "Firmware", note: "Ve
         if (!HY.alive(token)) { return; }
         oldFw = i.fw || "";
         repo = i.repo || "";
-        cur.textContent = "Version " + (i.fw || "unknown") + (i.api ? " (API " + i.api + ")" : "");
+        showVersion(cur, i);
       }, function (e) {
         if (HY.alive(token)) { cur.textContent = HY.errText(e) || "The device did not answer"; }
       });
@@ -241,7 +253,7 @@ HY.settingsLinks.push({ href: "#/settings/firmware", text: "Firmware", note: "Ve
             HY.info = i;
             lock(false); pick.value = ""; file = null; go.disabled = true;
             bar.hidden = true; waiting = false;
-            cur.textContent = "Version " + i.fw + (i.api ? " (API " + i.api + ")" : "");
+            showVersion(cur, i);
             if (viaUpdate) {
               var same2 = i.fw === oldFw;
               var back = same2 ? "The device is back on version " + i.fw + ", the same as before the update. The new firmware did " +

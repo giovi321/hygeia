@@ -59,3 +59,16 @@ add_custom_command(
     COMMENT "Bundling the web UI"
     VERBATIM)
 target_sources(${COMPONENT_LIB} PRIVATE "${web_assets_c}")
+
+# The git commit of the build, for GET /api/info. A custom target runs on every build, not only at configure time,
+# and rewrites the header only when the commit or the dirty flag changed, so an unchanged tree does not recompile or relink.
+set(gitinfo_dir "${CMAKE_CURRENT_BINARY_DIR}/gen")
+set(gitinfo_h "${gitinfo_dir}/hy_gitinfo.h")
+file(MAKE_DIRECTORY "${gitinfo_dir}")
+add_custom_target(hy_gitinfo
+    COMMAND "${CMAKE_COMMAND}" "-DREPO=${project_dir}" "-DOUT=${gitinfo_h}" -P "${CMAKE_CURRENT_LIST_DIR}/cmake/gitinfo.cmake"
+    BYPRODUCTS "${gitinfo_h}"
+    COMMENT "Reading the git commit"
+    VERBATIM)
+add_dependencies(${COMPONENT_LIB} hy_gitinfo)
+target_include_directories(${COMPONENT_LIB} PRIVATE "${gitinfo_dir}")

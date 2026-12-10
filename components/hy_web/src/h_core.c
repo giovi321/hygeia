@@ -20,6 +20,7 @@
 #include "hy/summary.h"
 #include "hy/job.h"
 #include "web_internal.h"
+#include "hy_gitinfo.h"
 
 static const char *TAG = "web_core";
 
@@ -117,6 +118,10 @@ static esp_err_t h_info(web_req_t *r)
         cJSON_AddNumberToObject(o, "api", HY_API_VERSION);
         cJSON_AddStringToObject(o, "fw", esp_app_get_description()->version);
         cJSON_AddStringToObject(o, "repo", CONFIG_HY_UPDATE_REPO);
+        if (HY_GIT_COMMIT[0]) {
+            cJSON_AddStringToObject(o, "commit", HY_GIT_COMMIT);
+            if (HY_GIT_DIRTY) { cJSON_AddBoolToObject(o, "dirty", true); }
+        }
         cJSON_AddStringToObject(o, "name", st.host);
         cJSON_AddBoolToObject(o, "paired", r->sess >= 0);
         cJSON_AddNumberToObject(o, "utc_ms", (double)utc_ms_now());

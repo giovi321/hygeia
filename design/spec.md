@@ -313,7 +313,7 @@ REST API (JSON):
 
 | Method and path | Action |
 |---|---|
-| `GET /api/info` | device name, firmware version, API version (open, no pairing needed) |
+| `GET /api/info` | device name, firmware version, API version, git commit of the build (`commit`, and `dirty` when the tree was modified; both left out without git information) (open, no pairing needed) |
 | `POST /api/pair/start` | show a pairing code on the device screen (open) |
 | `POST /api/pair` | pair this browser with the code shown on the device (open) |
 | `GET/DELETE /api/browsers` | list or forget paired browsers |
