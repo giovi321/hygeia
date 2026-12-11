@@ -84,10 +84,12 @@ static void react(void)
     }
     /* The screen state is read here, in the LVGL task that owns it. The runner only knows "on or dimmed", and a
        check there could race with a wake, so it reacts, starts its pause and counts, and this gives all of it back
-       when the screen is on: you are already looking at it. DIM and OFF react as before. */
-    if (screen_state() == HY_SCR_ON) {
+       when someone is at the screen: lit and touched (or a key) within the dim time. A screen lit with nobody at it
+       (a due card held on USB, a wake by a due card or a chime) is inside the closed cabinet as often as not, so it
+       reacts like DIM and OFF. */
+    if (screen_in_use()) {
         hy_cab_run_react_undo();
-        ESP_LOGI(TAG, "cabinet: no reaction (screen on)");
+        ESP_LOGI(TAG, "cabinet: no reaction (screen in use)");
         return;
     }
     s_pending.set = false;   /* this reaction replaces an older note */
@@ -97,7 +99,7 @@ static void react(void)
         sounded = hy_sched_chime_once("cabinet");
     }
     bool woke = false;
-    if (light) {   /* the screen is DIM or OFF here: wake to ON */
+    if (light) {   /* wake to ON; a lit screen nobody is at restarts its dim timer */
         screen_wake("cabinet");
         woke = true;
     }

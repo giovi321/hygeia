@@ -157,6 +157,40 @@ static void test_wrap(void)
     TEST_ASSERT_EQUAL(HY_SCR_ON, hy_screen_event(&s, HY_SE_TICK, 0x00001000u, &CFG));
 }
 
+static void test_in_use_needs_a_recent_touch(void)
+{
+    /* on USB a due card holds the screen ON with nobody at it: the hold is not use */
+    hy_screen_t s; hy_screen_init(&s, true, 0);
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(1), &CFG));   /* on since boot, never touched */
+    hy_screen_set_hold(&s, true, S(5));
+    hy_screen_event(&s, HY_SE_DUE, S(5), &CFG);
+    hy_screen_event(&s, HY_SE_TICK, S(100), &CFG);
+    TEST_ASSERT_EQUAL(HY_SCR_ON, s.state);
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(100), &CFG));
+    hy_screen_event(&s, HY_SE_TOUCH, S(200), &CFG);
+    TEST_ASSERT_TRUE(hy_screen_in_use(&s, S(200), &CFG));
+    TEST_ASSERT_TRUE(hy_screen_in_use(&s, S(229), &CFG));
+    hy_screen_event(&s, HY_SE_TICK, S(230), &CFG);   /* held: still ON */
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(230), &CFG));   /* dim_s after the touch */
+}
+
+static void test_in_use_keys_and_states(void)
+{
+    hy_screen_t s; hy_screen_init(&s, false, 0);
+    hy_screen_event(&s, HY_SE_USER_KEY, S(10), &CFG);
+    TEST_ASSERT_TRUE(hy_screen_in_use(&s, S(11), &CFG));
+    hy_screen_event(&s, HY_SE_TICK, S(40), &CFG);   /* dims */
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(40), &CFG));
+    hy_screen_event(&s, HY_SE_PWR_SHORT, S(50), &CFG);   /* DIM -> OFF */
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(50), &CFG));
+    hy_screen_event(&s, HY_SE_PWR_SHORT, S(60), &CFG);   /* OFF -> ON by hand */
+    TEST_ASSERT_TRUE(hy_screen_in_use(&s, S(61), &CFG));
+    hy_screen_event(&s, HY_SE_DUE, S(200), &CFG);   /* woken by a due card: nobody touched it */
+    TEST_ASSERT_FALSE(hy_screen_in_use(&s, S(201), &CFG));
+    hy_screen_event(&s, HY_SE_TOUCH, S(0xFFFFF), &CFG);   /* wrap of the millisecond clock */
+    TEST_ASSERT_TRUE(hy_screen_in_use(&s, S(0xFFFFF) + S(10), &CFG));
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -171,5 +205,7 @@ int main(void)
     RUN_TEST(test_hold);
     RUN_TEST(test_hold_restores_dim_keeps_off);
     RUN_TEST(test_wrap);
+    RUN_TEST(test_in_use_needs_a_recent_touch);
+    RUN_TEST(test_in_use_keys_and_states);
     return UNITY_END();
 }

@@ -377,6 +377,13 @@ hy_scr_t screen_state(void)
     return s_shown;
 }
 
+bool screen_in_use(void)
+{
+    const hy_settings_t *st = hy_settings();
+    hy_scr_cfg_t cfg = {.dim_s = st->dim_s, .off_bat_s = st->off_bat_s, .off_usb_s = st->off_usb_s};
+    return s_inited && s_shown == HY_SCR_ON && hy_screen_in_use(&s_scr, (uint32_t)now_ms64(), &cfg);
+}
+
 void screen_wake(const char *why)
 {
     event(HY_SE_DUE, why);   /* the same wake as a newly showing due card, on USB and on battery */

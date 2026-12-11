@@ -101,7 +101,7 @@ The reaction has two switches, both on by default:
 
 When the screen lights and a dose is open, the due card shows. When the dose is not due yet, the device shows Home with the note "Next: Vitamin D at 08:00" for 5 seconds, naming the medicine and its time. The due card itself appears at the dose time.
 
-Nothing happens while the screen is on: you are already looking at it, so there is no chime, and the 2-minute pause below does not start. A dimmed or dark screen reacts as described here.
+Nothing happens while you are using the screen: it is on and was touched, or a key was pressed, within the dim time (30 s by default). There is no chime, and the 2-minute pause below does not start. A screen that is on with nobody at it reacts as described here, as a dimmed or dark one does. On USB a due card keeps the screen on until the dose is logged, so the screen is often lit inside the closed cabinet.
 
 With Light the screen off, the chime comes with a dark or dimmed screen. If the chime is silenced (Sound off, do not disturb or quiet hours) or the speaker does not work (the screen flashes instead), nothing is remembered. When it sounds, the device keeps the reason and shows it the next time the screen wakes, by a double tap, the power button or USB: when a dose is open the due card shows, and otherwise Home shows the "Next" note for 5 seconds. The note is dropped once it has been shown, when the dose is logged or becomes open, or when the dose time has passed.
 

@@ -340,6 +340,7 @@ void idle_create(void);                          /* after topbar_create, before 
 void screen_init(void);                          /* after poweroff_create: ON, USB from the PMU state */
 void screen_event(hy_scr_ev_t ev);
 hy_scr_t screen_state(void);
+bool screen_in_use(void);                       /* ON and touched (or a key) within dim_s: someone is at it */
 void screen_wake(const char *why);               /* an overlay that wakes the screen on USB and on battery */
 void screen_tick(void);                          /* ui.c, every second: USB sync, TICK, the sleep request while OFF */
 void screen_sched_evaluated(void);               /* after each scheduler evaluation: CHIME on a chime moment */
