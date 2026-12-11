@@ -13,17 +13,20 @@ static const char *TAG = "ui_cab";
 
 /* Why the reaction is not allowed now; NULL when it is. Re-checked here because a log may have landed between the
    runner's check in the motion task and this callback. */
-static const char *react_blocked(void)
+static const char *react_blocked(hy_cab_outcome_t *out)
 {
     const hy_clock_port_t *ck = hy_clock_port();
     if (!ck->valid(NULL)) {
+        *out = HY_CABOUT_CLOCK_INVALID;
         return "clock not valid";
     }
     int64_t at = hy_sched_run_attention_from();
     if (at == 0) {
+        *out = HY_CABOUT_NOT_DUE;
         return "nothing to remind";
     }
     if (at > ck->now(NULL)) {
+        *out = HY_CABOUT_NOT_DUE;
         return "too early";
     }
     return NULL;
@@ -71,15 +74,18 @@ void cabinet_ui_screen_woke(void)
 
 static void react(void)
 {
-    const char *why = react_blocked();
+    hy_cab_outcome_t why_out = HY_CABOUT_NONE;
+    const char *why = react_blocked(&why_out);
     if (why) {
         ESP_LOGI(TAG, "cabinet: no reaction (%s)", why);
+        hy_cab_run_set_outcome(why_out);
         return;
     }
     const hy_settings_t *st = hy_settings();
     bool chime = st->cab_chime, light = st->cab_light;
     if (!chime && !light) {
         ESP_LOGI(TAG, "cabinet: no reaction (both switches off)");
+        hy_cab_run_set_outcome(HY_CABOUT_NO_SWITCH);
         return;
     }
     /* The screen state is read here, in the LVGL task that owns it. The runner only knows "on or dimmed", and a
@@ -89,14 +95,17 @@ static void react(void)
        reacts like DIM and OFF. */
     if (screen_in_use()) {
         hy_cab_run_react_undo();
+        hy_cab_run_set_outcome(HY_CABOUT_SCREEN_IN_USE);
         ESP_LOGI(TAG, "cabinet: no reaction (screen in use)");
         return;
     }
     s_pending.set = false;   /* this reaction replaces an older note */
     /* the chime is gated by sound, do-not-disturb and quiet hours; the light is not */
     bool sounded = false;
+    hy_chime_res_t cres = HY_CHIME_PLAYED;
     if (chime) {
-        sounded = hy_sched_chime_once("cabinet");
+        cres = hy_sched_chime_once_res("cabinet");
+        sounded = cres == HY_CHIME_PLAYED;
     }
     bool woke = false;
     if (light) {   /* wake to ON; a lit screen nobody is at restarts its dim timer */
@@ -104,6 +113,7 @@ static void react(void)
         woke = true;
     }
     ESP_LOGI(TAG, "cabinet: react chime %d light %d", chime ? 1 : 0, light ? 1 : 0);
+    hy_cab_run_set_outcome(hy_cab_outcome_react(chime, cres, light));
     char name[33], hhmm[8];
     int64_t slot = 0;
     bool have = idle_next_dose(name, sizeof name, hhmm, sizeof hhmm, &slot);

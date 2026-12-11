@@ -58,6 +58,8 @@ static hy_cabev_t s_evq[EVQ_N];
 static uint32_t s_evseq;
 static volatile bool s_irq;        /* set by the interrupt hook */
 static hy_cab_ui_t s_ui;
+static uint32_t s_react_id;        /* id of the capture whose match posted the pending reaction; 0 for a movement trigger */
+static uint8_t s_react_trig;       /* hy_cab_trigger_t of the pending reaction */
 
 /* ---- PSRAM, under s_mu ---- */
 static SemaphoreHandle_t s_mu;
@@ -65,6 +67,7 @@ static StaticSemaphore_t s_mu_buf;
 static HY_EXT_BSS hy_cab_model_t s_model;
 static HY_EXT_BSS hy_cab_recent_t s_recent[HY_CAB_RECENT_N];
 static uint8_t s_rec_n, s_rec_w;
+static uint32_t s_cap_id;          /* last capture number given to a recent entry */
 
 /* ---- motion task only ---- */
 static HY_EXT_BSS hy_cab_cap_t s_cap;
@@ -305,33 +308,76 @@ static bool faulted(void)
 /* A match (Taught) or a trigger (Any) outside test mode: reacts when the clock is valid, a dose wants attention
    now, a switch is on and no reaction came in the last HY_CAB_REACT_COOLDOWN_S. The LVGL task re-checks before
    acting. */
-static void react_check(float dist, float thr)
+/* The outcome of a reaction attempt: the last-reaction record, and the recent entry of the capture that triggered it
+   (id 0: a movement trigger, no capture). One place for the runner's reasons and the UI's (hy_cab_run_set_outcome). */
+static void record_outcome(hy_cab_outcome_t o, hy_cab_trigger_t trig, uint32_t id)
 {
+    int64_t at = hy_clock_valid() ? (int64_t)time(NULL) : 0;
+    portENTER_CRITICAL(&s_cmux);
+    s_ctr.last_set = true;
+    s_ctr.last_at = at;
+    s_ctr.last_outcome = (uint8_t)o;
+    s_ctr.last_trigger = (uint8_t)trig;
+    portEXIT_CRITICAL(&s_cmux);
+    if (id == 0 || !s_mu) {
+        return;
+    }
+    xSemaphoreTake(s_mu, portMAX_DELAY);
+    for (int i = 0; i < HY_CAB_RECENT_N; i++) {
+        if (s_recent[i].id == id) {
+            s_recent[i].reaction = (uint8_t)o;   /* a slot already reused by a newer capture is left alone */
+            break;
+        }
+    }
+    xSemaphoreGive(s_mu);
+}
+
+void hy_cab_run_set_outcome(hy_cab_outcome_t o)
+{
+    portENTER_CRITICAL(&s_cmux);
+    uint32_t id = s_react_id;
+    hy_cab_trigger_t trig = (hy_cab_trigger_t)s_react_trig;
+    portEXIT_CRITICAL(&s_cmux);
+    record_outcome(o, trig, id);
+}
+
+/* id: the recent entry of the matching capture, 0 for the Any movement mode */
+static void react_check(float dist, float thr, uint32_t id)
+{
+    hy_cab_trigger_t trig = id ? HY_CABTRIG_MATCH : HY_CABTRIG_MOVEMENT;
     cab_cfg_t c;
     cfg_get(&c);
     int64_t att = 0, mono = mono_ms();
     const char *why = NULL;
+    hy_cab_outcome_t out = HY_CABOUT_NONE;
     if (!hy_clock_valid()) {
         why = "clock not valid";
+        out = HY_CABOUT_CLOCK_INVALID;
     } else if ((att = hy_sched_run_attention_from()) == 0 || (int64_t)time(NULL) < att) {
         why = "not due";
+        out = HY_CABOUT_NOT_DUE;
     } else if (!c.chime && !c.light) {
         why = "no switch";
+        out = HY_CABOUT_NO_SWITCH;
     } else {
         portENTER_CRITICAL(&s_cmux);
         bool cool = mono - s_last_react_ms < (int64_t)HY_CAB_REACT_COOLDOWN_S * 1000;
         portEXIT_CRITICAL(&s_cmux);
         if (cool) {
             why = "cooldown";
+            out = HY_CABOUT_COOLDOWN;
         }
     }
     if (why) {
         ESP_LOGI(TAG, "cabinet: no reaction (%s)", why);
+        record_outcome(out, trig, id);
         return;
     }
     portENTER_CRITICAL(&s_cmux);
     s_prev_react_ms = s_last_react_ms;
     s_last_react_ms = mono;
+    s_react_id = id;
+    s_react_trig = (uint8_t)trig;
     s_ctr.reactions++;
     portEXIT_CRITICAL(&s_cmux);
     ESP_LOGI(TAG, "cabinet: react (attention since %lld)", (long long)att);
@@ -377,6 +423,12 @@ static void capture_done(hy_cap_res_t res, bool test)
     r->match = match;
     r->res = res;
     r->seq = s_cap.seq;
+    r->reaction = HY_CABOUT_NONE;
+    uint32_t id = ++s_cap_id;
+    if (id == 0) {
+        id = ++s_cap_id;
+    }
+    r->id = id;
     s_rec_w = (uint8_t)((s_rec_w + 1) % HY_CAB_RECENT_N);
     if (s_rec_n < HY_CAB_RECENT_N) {
         s_rec_n++;
@@ -403,7 +455,7 @@ static void capture_done(hy_cap_res_t res, bool test)
     if (test) {
         post_ev(match ? HY_CABEV_MATCH : HY_CABEV_OTHER, 0, dist, thr);
     } else if (match) {
-        react_check(dist, thr);
+        react_check(dist, thr, id);
     }
 }
 
@@ -580,7 +632,7 @@ void hy_cab_int_sleep_step(void)
         esp_err_t err = hy_board_imu_wom_disarm();
         s_sl.imu_on = err != ESP_OK;   /* a failed disarm is retried by sleep_end */
         io_result(err, "disarm");
-        react_check(0, 0);
+        react_check(0, 0, 0);
         s_sl.wait_until = mono_ms() + HY_CAB_ANY_HOLDOFF_MS;
         return;
     }
@@ -918,7 +970,7 @@ void hy_cab_int_stream_sample(uint32_t t, hy_accel_t a, const int16_t *g, bool s
             portEXIT_CRITICAL(&s_cmux);
             post_ev(HY_CABEV_MATCH, 0, 0, 0);
         } else {
-            react_check(0, 0);
+            react_check(0, 0, 0);
         }
         s_st.holdoff = true;
         s_st.holdoff_until = t + HY_CAB_ANY_HOLDOFF_MS;

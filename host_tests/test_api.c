@@ -1037,6 +1037,7 @@ static void test_api_cabinet_json_not_taught(void)
     TEST_ASSERT_TRUE(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(o, "taught")));
     TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(o, "taught_at")));
     TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(o, "threshold")));
+    TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(o, "last_reaction")));
     TEST_ASSERT_EQUAL_STRING("any", cJSON_GetObjectItemCaseSensitive(o, "mode")->valuestring);
     TEST_ASSERT_TRUE(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(o, "live")));
     TEST_ASSERT_TRUE(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(o, "testing")));
@@ -1068,8 +1069,20 @@ static void test_api_cabinet_json_taught(void)
     rec[0] = (hy_cab_recent_t){.kind = HY_CAB_REC_TEST, .at = 1782000100, .dist = 0.5f, .thr = 0.75f, .match = true};
     rec[1] = (hy_cab_recent_t){.kind = HY_CAB_REC_LIVE, .at = 0, .dist = INFINITY, .thr = 0.75f, .match = false};
     rec[2] = (hy_cab_recent_t){.kind = HY_CAB_REC_LIVE, .at = 1782000300, .dist = 1.25f, .thr = 0.75f, .match = false};
+    rec[0].reaction = HY_CABOUT_NONE;
+    rec[1].reaction = HY_CABOUT_CLOCK_INVALID;
+    rec[2].reaction = HY_CABOUT_CHIMED;
+    st.last_set = true;
+    st.last_at = 1782000300;
+    st.last_outcome = HY_CABOUT_NOT_DUE;
+    st.last_trigger = HY_CABTRIG_MATCH;
     cJSON *o = hy_api_cabinet_json(&st, rec, 3);
     TEST_ASSERT_NOT_NULL(o);
+    const cJSON *lr = cJSON_GetObjectItemCaseSensitive(o, "last_reaction");
+    TEST_ASSERT_TRUE(cJSON_IsObject(lr));
+    ASSERT_NUM(1782000300.0, cJSON_GetObjectItemCaseSensitive(lr, "at")->valuedouble);
+    TEST_ASSERT_EQUAL_STRING("not_due", cJSON_GetObjectItemCaseSensitive(lr, "outcome")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("match", cJSON_GetObjectItemCaseSensitive(lr, "trigger")->valuestring);
     TEST_ASSERT_TRUE(cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(o, "taught")));
     ASSERT_NUM(1782000000.0, cJSON_GetObjectItemCaseSensitive(o, "taught_at")->valuedouble);
     TEST_ASSERT_EQUAL_STRING("taught", cJSON_GetObjectItemCaseSensitive(o, "mode")->valuestring);
@@ -1099,6 +1112,9 @@ static void test_api_cabinet_json_taught(void)
     TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(r1, "at")));
     TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(r1, "dist")));
     TEST_ASSERT_TRUE(cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(r1, "match")));
+    TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(r0, "reaction")));
+    TEST_ASSERT_EQUAL_STRING("clock_invalid", cJSON_GetObjectItemCaseSensitive(r1, "reaction")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("chimed", cJSON_GetObjectItemCaseSensitive(r2, "reaction")->valuestring);
     ASSERT_NUM(1.25, cJSON_GetObjectItemCaseSensitive(r2, "dist")->valuedouble);
     /* the whole answer prints (no inf or nan in the text) */
     char *txt = cJSON_PrintUnformatted(o);
@@ -1106,6 +1122,16 @@ static void test_api_cabinet_json_taught(void)
     TEST_ASSERT_NULL(strstr(txt, "inf"));
     TEST_ASSERT_NULL(strstr(txt, "nan"));
     free(txt);
+    cJSON_Delete(o);
+    /* a reaction with an invalid clock: at is null, the outcome and trigger stay */
+    st.last_at = 0;
+    st.last_outcome = HY_CABOUT_CLOCK_INVALID;
+    st.last_trigger = HY_CABTRIG_MOVEMENT;
+    o = hy_api_cabinet_json(&st, NULL, 0);
+    lr = cJSON_GetObjectItemCaseSensitive(o, "last_reaction");
+    TEST_ASSERT_TRUE(cJSON_IsNull(cJSON_GetObjectItemCaseSensitive(lr, "at")));
+    TEST_ASSERT_EQUAL_STRING("clock_invalid", cJSON_GetObjectItemCaseSensitive(lr, "outcome")->valuestring);
+    TEST_ASSERT_EQUAL_STRING("movement", cJSON_GetObjectItemCaseSensitive(lr, "trigger")->valuestring);
     cJSON_Delete(o);
     /* taught with a non-finite threshold: null */
     st.thr = NAN;

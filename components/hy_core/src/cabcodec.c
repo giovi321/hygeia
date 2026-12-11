@@ -125,17 +125,18 @@ hy_err_t hy_cab_decode(const uint8_t *buf, size_t len, hy_cab_model_t *m, int64_
     return HY_OK;
 }
 
-/* The trailing columns at,match,dist,thr,result: empty for a teach take (meta NULL), empty at when the clock was invalid,
+/* The trailing columns at,match,dist,thr,result,reaction: empty for a teach take (meta NULL), empty at when the clock was invalid,
    empty dist when it is not finite (no model, or the capture was not done). */
 static int csv_meta(const hy_cab_csv_meta_t *m, char *buf, size_t max)
 {
-    if (!m) return snprintf(buf, max, ",,,,,");
+    if (!m) return snprintf(buf, max, ",,,,,,");
     char at[24] = "", dist[24] = "";
     if (m->at > 0) snprintf(at, sizeof at, "%lld", (long long)m->at);
     if (isfinite(m->dist)) snprintf(dist, sizeof dist, "%.3f", (double)m->dist);
     const char *res = m->result == HY_CAP_DONE ? "done" : m->result == HY_CAP_TOO_SHORT ? "too_short" :
                       m->result == HY_CAP_TOO_LONG ? "too_long" : "";
-    return snprintf(buf, max, ",%s,%d,%s,%.3f,%s", at, m->match ? 1 : 0, dist, (double)m->thr, res);
+    return snprintf(buf, max, ",%s,%d,%s,%.3f,%s,%s", at, m->match ? 1 : 0, dist, (double)m->thr, res,
+                    hy_cab_outcome_str((hy_cab_outcome_t)m->reaction));
 }
 
 size_t hy_cab_csv_rest(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,

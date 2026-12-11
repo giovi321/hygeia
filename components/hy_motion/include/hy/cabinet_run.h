@@ -53,6 +53,10 @@ esp_err_t hy_cab_run_forget_apply(void);
 /* LVGL task, when it declines a HY_CABEV_REACT (screen on): the 2-minute pause and the reaction counter go back to
    what they were before that reaction. */
 void      hy_cab_run_react_undo(void);
+/* LVGL task, once it has acted on or declined a HY_CABEV_REACT: the outcome of that reaction attempt. Becomes the
+   "last reaction" of hy_cab_run_status and the outcome of the recent capture that triggered it (none for the Any
+   movement mode). The runner records its own reasons (clock not valid, not due, no switch, cooldown) itself. */
+void      hy_cab_run_set_outcome(hy_cab_outcome_t o);
 void      hy_cab_run_status(hy_cab_status_t *out);
 /* Copies the template takes (model_out->valid false when not taught) and up to max_recent recent captures, oldest
    first, under the runner mutex. Returns the number of recent captures copied. Either pointer may be NULL. */

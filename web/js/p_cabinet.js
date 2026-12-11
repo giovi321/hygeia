@@ -9,6 +9,29 @@
   function sensText(n) { return n + " of 5"; }
   function winText(m) { return m === 0 ? "Overdue only" : m + " min"; }
 
+  // Plain wording of GET /api/cabinet last_reaction.outcome
+  var OUTCOME_TEXT = {
+    chimed: "chimed",
+    lit: "screen lit",
+    chimed_lit: "chimed and screen lit",
+    clock_invalid: "no reminder: clock not set",
+    not_due: "no reminder: no dose due",
+    no_switch: "no reminder: chime and light are both off",
+    cooldown: "no reminder: within the 2-minute pause",
+    screen_in_use: "no reminder: screen in use",
+    silent_sound_off: "silent: sound off",
+    silent_dnd: "silent: do not disturb",
+    silent_quiet: "silent: quiet hours",
+    speaker_failed: "speaker failed"
+  };
+
+  function reactionText(lr, zone) {
+    if (!lr) { return "No recognised opening since start"; }
+    var o = OUTCOME_TEXT[lr.outcome] || lr.outcome || "unknown";
+    var t = lr.at ? HY.fmtTime(lr.at, zone) : "time unknown";
+    return "Last recognised opening: " + t + ", " + o;
+  }
+
   function taughtText(c) {
     if (!c.taught) { return "Not taught"; }
     if (!c.taught_at) { return "Taught"; }
@@ -20,6 +43,7 @@
   HY.route("/settings/cabinet", function (params, view) {
     var token = HY.token;
     var set = null;       // the cabinet object of the settings
+    var zone = "";        // the device's time zone, from the settings
     var st = null;        // GET /api/cabinet
     var timer = null;
     var busy = false;
@@ -73,10 +97,11 @@
     var thrLine = HY.h("p", { class: "mut", id: "c-thr" });
     var pausedLine = HY.h("p", { class: "banner warn", id: "c-paused", hidden: true }, "Paused: the motion sensor did not answer. It is tried again when the screen wakes, or change a setting.");
     var countLine = HY.h("p", { class: "mut sm", id: "c-counts" });
+    var reactLine = HY.h("p", { class: "mut sm", id: "c-react" });
     var forgetBtn = HY.h("button", { class: "btn danger", type: "button", onclick: forget }, "Forget the movement");
     var dl = HY.h("a", { class: "btn", id: "c-dl", href: "/api/cabinet/samples.csv", download: "cabinet-samples.csv" }, "Download samples");
     view.appendChild(HY.h("section", { class: "panel" }, HY.h("h2", null, "Movement"),
-      pausedLine, taughtLine, thrLine, countLine,
+      pausedLine, taughtLine, thrLine, countLine, reactLine,
       HY.h("p", { class: "hint" }, "The movement is taught on the device: Settings, Cabinet open, Teach the movement."),
       HY.h("div", { class: "actions" }, dl, forgetBtn)));
 
@@ -136,6 +161,7 @@
       var c = st.counts;
       countLine.textContent = "Since start: " + c.wom + " motion interrupts, " + c.captures + " captures, " + c.matches +
         " matches, " + c.others + " other, " + c.reactions + " reminders";
+      reactLine.textContent = reactionText(st.last_reaction, zone);
       startBtn.disabled = busy || st.testing || st.teaching || st.checking;
       stopBtn.disabled = busy || !st.testing;
       showCounters(st.test);
@@ -211,6 +237,7 @@
         if (!HY.alive(token)) { return; }
         errBox.textContent = "";
         set = r[0].cabinet;
+        zone = r[0].zone || "";
         st = r[1];
         show();
       }, function (e) {

@@ -6,6 +6,7 @@
 
 #include "esp_err.h"
 #include "hy/api.h"
+#include "hy/cabout.h"
 #include "hy/sched.h"
 #include "hy/summary.h"
 
@@ -72,6 +73,9 @@ int64_t   hy_sched_run_attention_from(void);
    the chime was played, false when it was silenced (sound off, do not disturb, quiet hours) or the speaker is
    unavailable. */
 bool      hy_sched_chime_once(const char *why);
+/* hy_sched_chime_once with the reason: HY_CHIME_PLAYED, HY_CHIME_SOUND_OFF, HY_CHIME_DND, HY_CHIME_QUIET (silenced)
+   or HY_CHIME_SPEAKER_FAILED (not silenced, the play is attempted; the UI flashes). */
+hy_chime_res_t hy_sched_chime_once_res(const char *why);
 /* Debug: duration of the log query in the last evaluation (us). */
 uint32_t  hy_sched_run_query_us(void);
 

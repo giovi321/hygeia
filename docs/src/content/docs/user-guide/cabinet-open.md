@@ -124,6 +124,27 @@ The Cabinet open page of the web UI has Download samples. It downloads `cabinet-
 
 Each row holds the time in milliseconds and the readings of the motion sensor at 50 per second: acceleration in mg and rotation rate in tenths of a degree per second. A `rest_` row before each movement gives the position the device was resting in.
 
-The first columns are `kind,take,t_ms,ax,ay,az,gx,gy,gz`. Five more columns follow: `at`, `match`, `dist`, `thr` and `result`. They are filled on every row of a test or live capture, including its `rest_` row, and are empty for the taught takes. `at` is the time of the capture in UTC as Unix seconds, empty when the device clock was not set. `match` is 1 when the capture matched the taught movement and 0 when it did not. `dist` is the distance to the taught movement and `thr` the threshold it was compared with at that time, so a capture matches when `dist` is at or below `thr`. `result` is `done` when the capture was compared, `too_short` when the movement ended before it was long enough, and `too_long` when it ran on past the longest allowed. A too short or too long capture is never a match and has an empty `dist`. `dist` is also empty when there was no taught movement. To trace a missed reaction, find the capture by its `at` and read its `dist` against `thr`.
+The first columns are `kind,take,t_ms,ax,ay,az,gx,gy,gz`. Six more columns follow: `at`, `match`, `dist`, `thr`, `result` and `reaction`. They are filled on every row of a test or live capture, including its `rest_` row, and are empty for the taught takes. `at` is the time of the capture in UTC as Unix seconds, empty when the device clock was not set. `match` is 1 when the capture matched the taught movement and 0 when it did not. `dist` is the distance to the taught movement and `thr` the threshold it was compared with at that time, so a capture matches when `dist` is at or below `thr`. `result` is `done` when the capture was compared, `too_short` when the movement ended before it was long enough, and `too_long` when it ran on past the longest allowed. A too short or too long capture is never a match and has an empty `dist`. `dist` is also empty when there was no taught movement. `reaction` is what the device did with a live capture that matched, using the outcome names in [Last recognised opening](#last-recognised-opening). It is empty for a capture that did not match, for a test capture and while the outcome is not known yet. To trace a missed reaction, find the capture by its `at`, read its `dist` against `thr` and then its `reaction`. The file holds no medicine or log data. It is useful to check or tune the matching on a computer.
 
-The first columns are `kind,take,t_ms,ax,ay,az,gx,gy,gz`. Five more columns follow: `at`, `match`, `dist`, `thr` and `result`. They are filled on every row of a test or live capture, including its `rest_` row, and are empty for the taught takes. `at` is the time of the capture in UTC as Unix seconds, empty when the device clock was not set. `match` is 1 when the capture matched the taught movement and 0 when it did not. `dist` is the distance to the taught movement and `thr` the threshold it was compared with at that time, so a capture reacted to when `dist` is at or below `thr`. `result` is `done` when the capture was compared, `too_short` when the movement ended before it was long enough, and `too_long` when it ran on past the longest allowed. A too short or too long capture is never a match and has an empty `dist`. `dist` is also empty when there was no taught movement. Find the capture of a missed reaction by its `at` and read its `dist` against `thr`. The file holds no medicine or log data. It is useful to check or tune the matching on a computer.
+With Any movement there is no capture, so the file has no row for an opening; the outcome shows on the Cabinet open page only.
+
+## Last recognised opening
+
+The Cabinet open page of the web UI shows one line under the counters: "Last recognised opening: 08:03, chimed". It names the time in the device's time zone and what the device did the last time it recognised an opening (a match with Taught movement, any movement with Any movement). The line is "No recognised opening since start" until the first one, and the device forgets it at a restart. The page updates it when it loads or reloads.
+
+| Line | Outcome | Meaning |
+|---|---|---|
+| chimed | `chimed` | The chime played; Light the screen is off |
+| screen lit | `lit` | The screen was woken. Chime is off, or it was silenced or failed (not shown separately while the light is on) |
+| chimed and screen lit | `chimed_lit` | The chime played and the screen was woken |
+| no reminder: clock not set | `clock_invalid` | The device clock was not set, so no dose can be due |
+| no reminder: no dose due | `not_due` | No dose was overdue or due within the window |
+| no reminder: chime and light are both off | `no_switch` | Both switches are off |
+| no reminder: within the 2-minute pause | `cooldown` | A reaction came less than 2 minutes before |
+| no reminder: screen in use | `screen_in_use` | The screen was on and in use |
+| silent: sound off | `silent_sound_off` | Chime only, and Sound is off |
+| silent: do not disturb | `silent_dnd` | Chime only, and Do not disturb is on |
+| silent: quiet hours | `silent_quiet` | Chime only, and it was inside the quiet hours |
+| speaker failed | `speaker_failed` | Chime only, and the speaker did not work (the screen flashes) |
+
+With Light the screen on, the screen was woken, so the result is `lit` or `chimed_lit` and a silent or failed chime is not named. Turn Light the screen off to see those reasons.

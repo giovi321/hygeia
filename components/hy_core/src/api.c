@@ -219,6 +219,18 @@ cJSON *hy_api_cabinet_json(const hy_cab_status_t *st, const hy_cab_recent_t *rec
          cJSON_AddBoolToObject(o, "teaching", st->teaching) &&
          cJSON_AddBoolToObject(o, "checking", st->checking) && add_num_or_null(o, "threshold", st->thr, st->taught) &&
          cJSON_AddNumberToObject(o, "trigger_mg", st->trig_mg);
+    if (ok) {
+        if (st->last_set) {
+            cJSON *l = cJSON_AddObjectToObject(o, "last_reaction");
+            ok = l != NULL;
+            if (ok && st->last_at > 0) ok = cJSON_AddNumberToObject(l, "at", (double)st->last_at) != NULL;
+            else if (ok) ok = cJSON_AddNullToObject(l, "at") != NULL;
+            ok = ok && cJSON_AddStringToObject(l, "outcome", hy_cab_outcome_str((hy_cab_outcome_t)st->last_outcome)) &&
+                 cJSON_AddStringToObject(l, "trigger", hy_cab_trigger_str((hy_cab_trigger_t)st->last_trigger));
+        } else {
+            ok = cJSON_AddNullToObject(o, "last_reaction") != NULL;
+        }
+    }
     cJSON *c = ok ? cJSON_AddObjectToObject(o, "counts") : NULL;
     ok = c && cJSON_AddNumberToObject(c, "wom", st->wom_irq) && cJSON_AddNumberToObject(c, "captures", st->captures) &&
          cJSON_AddNumberToObject(c, "matches", st->matches) && cJSON_AddNumberToObject(c, "others", st->others) &&
@@ -237,6 +249,12 @@ cJSON *hy_api_cabinet_json(const hy_cab_status_t *st, const hy_cab_recent_t *rec
         ok = ok && cJSON_AddStringToObject(e, "kind", recent[i].kind == HY_CAB_REC_TEST ? "test" : "live") &&
              add_num_or_null(e, "dist", recent[i].dist, true) && add_num_or_null(e, "thr", recent[i].thr, true) &&
              cJSON_AddBoolToObject(e, "match", recent[i].match);
+        if (ok) {
+            if (recent[i].reaction != HY_CABOUT_NONE)
+                ok = cJSON_AddStringToObject(e, "reaction", hy_cab_outcome_str((hy_cab_outcome_t)recent[i].reaction)) != NULL;
+            else
+                ok = cJSON_AddNullToObject(e, "reaction") != NULL;
+        }
     }
     if (!ok) {
         cJSON_Delete(o);
