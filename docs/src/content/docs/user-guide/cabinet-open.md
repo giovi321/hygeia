@@ -135,16 +135,16 @@ The Cabinet open page of the web UI shows one line under the counters: "Last rec
 | Line | Outcome | Meaning |
 |---|---|---|
 | chimed | `chimed` | The chime played; Light the screen is off |
-| screen lit | `lit` | The screen was woken. Chime is off, or it was silenced or failed (not shown separately while the light is on) |
+| screen lit | `lit` | The screen was woken; Chime is off |
 | chimed and screen lit | `chimed_lit` | The chime played and the screen was woken |
 | no reminder: clock not set | `clock_invalid` | The device clock was not set, so no dose can be due |
 | no reminder: no dose due | `not_due` | No dose was overdue or due within the window |
 | no reminder: chime and light are both off | `no_switch` | Both switches are off |
 | no reminder: within the 2-minute pause | `cooldown` | A reaction came less than 2 minutes before |
 | no reminder: screen in use | `screen_in_use` | The screen was on and in use |
-| silent: sound off | `silent_sound_off` | Chime only, and Sound is off |
-| silent: do not disturb | `silent_dnd` | Chime only, and Do not disturb is on |
-| silent: quiet hours | `silent_quiet` | Chime only, and it was inside the quiet hours |
-| speaker failed | `speaker_failed` | Chime only, and the speaker did not work (the screen flashes) |
+| silent: sound off | `silent_sound_off` | The chime was due to play and Sound is off |
+| silent: do not disturb | `silent_dnd` | The chime was due to play and Do not disturb is on |
+| silent: quiet hours | `silent_quiet` | The chime was due to play and it was inside the quiet hours |
+| speaker failed | `speaker_failed` | The chime was due to play and the speaker did not work (the screen flashes) |
 
-With Light the screen on, the screen was woken, so the result is `lit` or `chimed_lit` and a silent or failed chime is not named. Turn Light the screen off to see those reasons.
+A chime that was due to play and did not names its reason, also when Light the screen woke the screen.

@@ -43,11 +43,11 @@ static void test_outcome_react(void)
     TEST_ASSERT_EQUAL(HY_CABOUT_SILENT_DND, hy_cab_outcome_react(true, HY_CHIME_DND, false));
     TEST_ASSERT_EQUAL(HY_CABOUT_SILENT_QUIET, hy_cab_outcome_react(true, HY_CHIME_QUIET, false));
     TEST_ASSERT_EQUAL(HY_CABOUT_SPEAKER_FAILED, hy_cab_outcome_react(true, HY_CHIME_SPEAKER_FAILED, false));
-    /* with the light on, the screen was woken: lit */
-    TEST_ASSERT_EQUAL(HY_CABOUT_LIT, hy_cab_outcome_react(true, HY_CHIME_SOUND_OFF, true));
-    TEST_ASSERT_EQUAL(HY_CABOUT_LIT, hy_cab_outcome_react(true, HY_CHIME_DND, true));
-    TEST_ASSERT_EQUAL(HY_CABOUT_LIT, hy_cab_outcome_react(true, HY_CHIME_QUIET, true));
-    TEST_ASSERT_EQUAL(HY_CABOUT_LIT, hy_cab_outcome_react(true, HY_CHIME_SPEAKER_FAILED, true));
+    /* with the light on too, a chime that did not play still names its reason */
+    TEST_ASSERT_EQUAL(HY_CABOUT_SILENT_SOUND_OFF, hy_cab_outcome_react(true, HY_CHIME_SOUND_OFF, true));
+    TEST_ASSERT_EQUAL(HY_CABOUT_SILENT_DND, hy_cab_outcome_react(true, HY_CHIME_DND, true));
+    TEST_ASSERT_EQUAL(HY_CABOUT_SILENT_QUIET, hy_cab_outcome_react(true, HY_CHIME_QUIET, true));
+    TEST_ASSERT_EQUAL(HY_CABOUT_SPEAKER_FAILED, hy_cab_outcome_react(true, HY_CHIME_SPEAKER_FAILED, true));
     /* the chime result is ignored when the chime is off */
     TEST_ASSERT_EQUAL(HY_CABOUT_LIT, hy_cab_outcome_react(false, HY_CHIME_DND, true));
 }

@@ -18,7 +18,8 @@ const char *hy_cab_trigger_str(hy_cab_trigger_t t)
 hy_cab_outcome_t hy_cab_outcome_react(bool chime, hy_chime_res_t cr, bool light)
 {
     if (!chime && !light) return HY_CABOUT_NO_SWITCH;
-    if (light) return chime && cr == HY_CHIME_PLAYED ? HY_CABOUT_CHIMED_LIT : HY_CABOUT_LIT;
+    if (!chime) return HY_CABOUT_LIT;
+    if (light && cr == HY_CHIME_PLAYED) return HY_CABOUT_CHIMED_LIT;
     switch (cr) {
     case HY_CHIME_PLAYED: return HY_CABOUT_CHIMED;
     case HY_CHIME_SOUND_OFF: return HY_CABOUT_SILENT_SOUND_OFF;
