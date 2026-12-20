@@ -327,7 +327,7 @@ static int local_minute_now(void)
     return ok ? tm.tm_hour * 60 + tm.tm_min : -1;
 }
 
-hy_chime_res_t hy_sched_chime_once_res(const char *why)
+bool hy_sched_chime_once(const char *why)
 {
     ESP_LOGD(TAG, "chime requested (%s)", why ? why : "");
     const hy_settings_t *st = hy_settings();
@@ -336,19 +336,16 @@ hy_chime_res_t hy_sched_chime_once_res(const char *why)
         int lm = local_minute_now();
         quiet = lm >= 0 && hy_quiet_now(st->quiet_from, st->quiet_to, (uint16_t)lm);
     }
-    hy_chime_res_t res = HY_CHIME_PLAYED;
+    bool sounded = false;
     if (!st->sound) {
-        res = HY_CHIME_SOUND_OFF;
         ESP_LOGI(TAG, "chime silent (sound off)");
     } else if (st->dnd) {
-        res = HY_CHIME_DND;
         ESP_LOGI(TAG, "chime silent (do not disturb)");
     } else if (quiet) {
-        res = HY_CHIME_QUIET;
         ESP_LOGI(TAG, "chime silent (quiet hours)");
     } else {
-        if (!hy_audio_ok()) {
-            res = HY_CHIME_SPEAKER_FAILED;
+        sounded = hy_audio_ok();
+        if (!sounded) {
             /* not silenced, but the speaker failed: the UI flashes; the play is still attempted,
                so a speaker that recovers is heard again */
             if (!s_flash) {
@@ -360,12 +357,7 @@ hy_chime_res_t hy_sched_chime_once_res(const char *why)
         }
         hy_audio_chime();
     }
-    return res;
-}
-
-bool hy_sched_chime_once(const char *why)
-{
-    return hy_sched_chime_once_res(why) == HY_CHIME_PLAYED;
+    return sounded;
 }
 
 static void play_chime(void)

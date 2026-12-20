@@ -125,51 +125,19 @@ hy_err_t hy_cab_decode(const uint8_t *buf, size_t len, hy_cab_model_t *m, int64_
     return HY_OK;
 }
 
-/* The trailing columns at,match,dist,thr,result,reaction: empty for a teach take (meta NULL), empty at when the clock was invalid,
-   empty dist when it is not finite (no model, or the capture was not done). */
-static int csv_meta(const hy_cab_csv_meta_t *m, char *buf, size_t max)
-{
-    if (!m) return snprintf(buf, max, ",,,,,,");
-    char at[24] = "", dist[24] = "";
-    if (m->at > 0) snprintf(at, sizeof at, "%lld", (long long)m->at);
-    if (isfinite(m->dist)) snprintf(dist, sizeof dist, "%.3f", (double)m->dist);
-    const char *res = m->result == HY_CAP_DONE ? "done" : m->result == HY_CAP_TOO_SHORT ? "too_short" :
-                      m->result == HY_CAP_TOO_LONG ? "too_long" : "";
-    return snprintf(buf, max, ",%s,%d,%s,%.3f,%s,%s", at, m->match ? 1 : 0, dist, (double)m->thr, res,
-                    hy_cab_outcome_str((hy_cab_outcome_t)m->reaction));
-}
-
-size_t hy_cab_csv_rest(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
-                       char *buf, size_t max)
-{
-    if (!q || !kind || !buf || max == 0) return 0;
-    int w = snprintf(buf, max, "rest_%s,%d,0,%d,%d,%d,0,0,0", kind, take, q->rest.x, q->rest.y, q->rest.z);
-    if (w < 0 || (size_t)w >= max) { buf[0] = '\0'; return 0; }
-    int m = csv_meta(meta, buf + w, max - (size_t)w);
-    if (m < 0 || (size_t)m >= max - (size_t)w) { buf[0] = '\0'; return 0; }
-    w += m;
-    if ((size_t)w + 2 > max) { buf[0] = '\0'; return 0; }
-    buf[w++] = '\n';
-    buf[w] = '\0';
-    return (size_t)w;
-}
-
-size_t hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, const hy_cab_csv_meta_t *meta,
-                       char *buf, size_t max)
+size_t hy_cab_csv_rows(const hy_cab_seq_t *q, const char *kind, int take, char *buf, size_t max)
 {
     if (!q || !kind || !buf || max == 0) return 0;
     size_t used = 0;
     for (uint16_t i = 0; i < q->n; i++) {
-        int w = snprintf(buf + used, max - used, "%s,%d,%u,%d,%d,%d,%d,%d,%d", kind, take,
+        int w = snprintf(buf + used, max - used, "%s,%d,%u,%d,%d,%d,%d,%d,%d\n", kind, take,
                          (unsigned)i * (1000u / HY_CAB_RATE_HZ), q->s[i].a[0], q->s[i].a[1], q->s[i].a[2],
                          q->s[i].g[0], q->s[i].g[1], q->s[i].g[2]);
-        if (w < 0 || (size_t)w >= max - used) { buf[0] = '\0'; return 0; }
+        if (w < 0 || (size_t)w >= max - used) {
+            buf[0] = '\0';
+            return 0;
+        }
         used += (size_t)w;
-        int m = csv_meta(meta, buf + used, max - used);
-        if (m < 0 || (size_t)m + 2 > max - used) { buf[0] = '\0'; return 0; }
-        used += (size_t)m;
-        buf[used++] = '\n';
-        buf[used] = '\0';
     }
     return used;
 }
