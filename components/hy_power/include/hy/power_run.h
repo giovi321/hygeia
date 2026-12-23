@@ -92,7 +92,11 @@ void hy_power_sleep_stats(void);                 /* sleepstat: flags in force, e
    pwrx                          the flags and lsstat
    pwrx <flag> on|off            flag: touch, nonet, panel, wakers, lsvbus, gesture
    pwrx off                      every flag off
-   pwrx mv [clear]               the ring of 60 s battery readings (RTC memory), or clear it */
+   pwrx mv [clear]               the ring of 60 s battery readings (RTC memory), or clear it
+   pwrx deepsleep <s> [delay_s]  measurement run: after delay_s (0..600, default 0) the panel, touch, amplifier and IMU
+                                 go to their lowest state and the chip enters deep sleep for <s> seconds (1..86400);
+                                 wakes on the timer, the RTC INT (GPIO 13) or the user key (GPIO 18) with a full boot.
+                                 Writes nothing to NVS or the store. Does not return */
 void hy_power_debug_pwrx(const char *args);
 /* The flag is on. A flag changes behaviour only when it is on; with none on, nothing differs from the release. */
 bool hy_power_px(int flag);

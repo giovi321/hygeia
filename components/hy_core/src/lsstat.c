@@ -150,6 +150,24 @@ static bool words(const char *args, char w[3][12], int *n)
     }
 }
 
+/* Decimal digits only, at most 6 of them, value in lo..hi */
+static bool px_num(const char *w, uint32_t lo, uint32_t hi, uint32_t *out)
+{
+    uint32_t v = 0;
+    size_t n = 0;
+    for (; w[n]; n++) {
+        if (w[n] < '0' || w[n] > '9' || n >= 6) {
+            return false;
+        }
+        v = v * 10 + (uint32_t)(w[n] - '0');
+    }
+    if (n == 0 || v < lo || v > hi) {
+        return false;
+    }
+    *out = v;
+    return true;
+}
+
 hy_pxc_t hy_px_parse(const char *args)
 {
     hy_pxc_t bad = {.kind = HY_PXC_BAD};
@@ -169,6 +187,13 @@ hy_pxc_t hy_px_parse(const char *args)
     }
     if (n == 2 && strcmp(w[0], "mv") == 0 && strcmp(w[1], "clear") == 0) {
         return (hy_pxc_t){.kind = HY_PXC_MV_CLEAR};
+    }
+    if ((n == 2 || n == 3) && strcmp(w[0], "deepsleep") == 0) {
+        hy_pxc_t c = {.kind = HY_PXC_DEEPSLEEP};
+        if (!px_num(w[1], 1, HY_PX_DS_MAX_S, &c.secs) || (n == 3 && !px_num(w[2], 0, HY_PX_DS_MAX_DELAY_S, &c.delay_s))) {
+            return bad;
+        }
+        return c;
     }
     if (n == 2 && (strcmp(w[1], "on") == 0 || strcmp(w[1], "off") == 0)) {
         for (int f = 0; f < HY_PX_N; f++) {

@@ -187,6 +187,17 @@ bool hy_board_touch_gesture_active(void);
    controller, which would leave the mode). false when the mode is off or the read failed. */
 #define HY_TOUCH_RAW_LEN 10
 bool hy_board_touch_gesture_read(uint8_t raw[HY_TOUCH_RAW_LEN]);
+/* `pwrx deepsleep`, step 1 (may block about 2.3 s; never undone, the caller goes on to esp_deep_sleep_start): takes the
+   LVGL lock and keeps it (2 s at most, then goes on without), panel Display Off and Sleep In, touch controller held in
+   reset (GPIO 40 low), speaker amplifier enable (GPIO 46) low, IMU out of wake on motion and powered down, then the
+   pad hold on the panel reset (GPIO 39, level as it is), the panel CS (GPIO 12, as it is), GPIO 40 and GPIO 46, with
+   the deep-sleep hold of the digital pads on. The holds outlast the wake: the next boot releases them
+   (board_init_once, debug build), a power-on reset clears them too. No AXP2101 register is written. */
+void hy_board_debug_deep_sleep_prepare(void);
+/* `pwrx deepsleep`, step 2 (does not block): ext1 any-low wake on the RTC INT (GPIO 13) and the user key (GPIO 18),
+   each with its RTC pull-up on; a pin that reads low now is left out and logged (it would wake at once). Returns the
+   mask of the pins armed. Touch INT, the IMU pin and the PMU are not wake sources of this sleep. */
+uint64_t hy_board_debug_deep_sleep_wake_arm(void);
 #endif
 
 /* Test screen: four 40 px corner squares and a centred label; touching a square turns it white.

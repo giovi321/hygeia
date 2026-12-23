@@ -89,6 +89,7 @@ typedef enum {
     HY_PXC_ALL_OFF,    /* pwrx off */
     HY_PXC_MV,         /* pwrx mv */
     HY_PXC_MV_CLEAR,   /* pwrx mv clear */
+    HY_PXC_DEEPSLEEP,  /* pwrx deepsleep <seconds> [delay_s] */
     HY_PXC_BAD
 } hy_pxc_kind_t;
 
@@ -96,7 +97,12 @@ typedef struct {
     hy_pxc_kind_t kind;
     int           flag;   /* HY_PXC_SET: the flag */
     bool          on;     /* HY_PXC_SET: on or off */
+    uint32_t      secs;   /* HY_PXC_DEEPSLEEP: the timer wake, 1..HY_PX_DS_MAX_S */
+    uint32_t      delay_s; /* HY_PXC_DEEPSLEEP: the wait before the sleep, 0..HY_PX_DS_MAX_DELAY_S (0 when not given) */
 } hy_pxc_t;
+
+#define HY_PX_DS_MAX_S       86400
+#define HY_PX_DS_MAX_DELAY_S 600
 
 hy_pxc_t hy_px_parse(const char *args);
 /* "none", or the names of the flags in mask (bit n = flag n), separated by single spaces */

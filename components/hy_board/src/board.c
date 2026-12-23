@@ -28,6 +28,9 @@
 #include "esp_lv_adapter.h"
 #include "esp_pm.h"
 #include "esp_sleep.h"
+#if CONFIG_HY_DEBUG_CONSOLE
+#include "driver/rtc_io.h"
+#endif
 #include "hal/gpio_ll.h"
 #include "soc/gpio_struct.h"
 
@@ -616,8 +619,85 @@ esp_err_t hy_board_init(void)
     return ESP_OK;
 }
 
+#if CONFIG_HY_DEBUG_CONSOLE
+/* pwrx deepsleep: the pads held through the deep sleep, and the ext1 wake pins */
+static const gpio_num_t k_ds_hold[] = {BSP_LCD_RST, BSP_LCD_CS, BSP_LCD_TOUCH_RST, BSP_POWER_AMP_IO};
+static const gpio_num_t k_ds_wake[] = {RTC_INT_GPIO, USER_KEY_GPIO};
+
+/* Every boot of the debug build, before any driver configures a pin: the pad holds of a `pwrx deepsleep` outlast the
+ * wake (and a reset between the hold and the sleep), and the ext1 pins come back routed to the RTC IO function. With
+ * nothing held this changes nothing. */
+static void deep_sleep_release(void)
+{
+    gpio_deep_sleep_hold_dis();
+    for (size_t i = 0; i < sizeof k_ds_hold / sizeof k_ds_hold[0]; i++) {
+        gpio_hold_dis(k_ds_hold[i]);
+    }
+    for (size_t i = 0; i < sizeof k_ds_wake / sizeof k_ds_wake[0]; i++) {
+        rtc_gpio_hold_dis(k_ds_wake[i]);
+        rtc_gpio_deinit(k_ds_wake[i]);
+    }
+    if (esp_reset_reason() == ESP_RST_DEEPSLEEP) {
+        ESP_LOGI(TAG, "deep sleep wake: causes 0x%" PRIx32 ", ext1 pins 0x%llx, pad holds released",
+                 esp_sleep_get_wakeup_causes(), (unsigned long long)esp_sleep_get_ext1_wakeup_status());
+    }
+}
+
+void hy_board_debug_deep_sleep_prepare(void)
+{
+    /* The lock is kept: the LVGL task can neither turn the panel on again nor enter the sleep mode from here on */
+    if (!hy_board_in_lvgl_task() && !hy_board_lock(2000)) {
+        ESP_LOGW(TAG, "deep sleep: LVGL lock not taken in 2 s, going on without it");
+    }
+    hy_board_display_power(false);   /* no-op when the panel is off already */
+    s_touch_off = true;              /* first, so the ISR ignores the INT edges of the reset */
+    portENTER_CRITICAL(&s_touch_mux);
+    s_touch_hold = true;             /* hy_board_touch_cut_poll pulls the line low again if the driver releases it */
+    gpio_set_level(BSP_LCD_TOUCH_RST, 0);
+    portEXIT_CRITICAL(&s_touch_mux);
+    gpio_set_level(BSP_POWER_AMP_IO, 0);
+    gpio_set_direction(BSP_POWER_AMP_IO, GPIO_MODE_OUTPUT);
+    esp_err_t ierr = hy_board_imu_power(false);
+    for (size_t i = 0; i < sizeof k_ds_hold / sizeof k_ds_hold[0]; i++) {
+        esp_err_t herr = gpio_hold_en(k_ds_hold[i]);
+        if (herr != ESP_OK) {
+            ESP_LOGE(TAG, "deep sleep: hold gpio %d: %s", (int)k_ds_hold[i], esp_err_to_name(herr));
+        }
+    }
+    gpio_deep_sleep_hold_en();
+    ESP_LOGI(TAG, "deep sleep: panel sleep in (reset gpio %d held %s), touch in reset, amplifier enable low, imu power down %s",
+             (int)BSP_LCD_RST, gpio_get_level(BSP_LCD_RST) ? "high" : "low", esp_err_to_name(ierr));
+}
+
+uint64_t hy_board_debug_deep_sleep_wake_arm(void)
+{
+    uint64_t mask = 0;
+    for (size_t i = 0; i < sizeof k_ds_wake / sizeof k_ds_wake[0]; i++) {
+        gpio_num_t p = k_ds_wake[i];
+        if (gpio_get_level(p) == 0) {
+            ESP_LOGW(TAG, "deep sleep: gpio %d reads low, not a wake pin of this sleep", (int)p);
+            continue;
+        }
+        rtc_gpio_pullup_en(p);
+        rtc_gpio_pulldown_dis(p);
+        mask |= 1ULL << p;
+    }
+    if (mask) {
+        esp_err_t err = esp_sleep_enable_ext1_wakeup_io(mask, ESP_EXT1_WAKEUP_ANY_LOW);
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "deep sleep: ext1 wake 0x%llx: %s", (unsigned long long)mask, esp_err_to_name(err));
+            mask = 0;
+        }
+    }
+    return mask;
+}
+#endif
+
 static esp_err_t board_init_once(void)
 {
+#if CONFIG_HY_DEBUG_CONSOLE
+    deep_sleep_release();
+#endif
     esp_err_t err = bsp_i2c_init();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "i2c init: %s", esp_err_to_name(err));

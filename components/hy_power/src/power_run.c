@@ -1641,7 +1641,41 @@ static void px_print_flags_sleepstat(void)
     px_print_touch_invalid();
 }
 
-/* pwrx | pwrx <touch|nonet|panel|wakers|lsvbus|gesture> on|off | pwrx off | pwrx mv [clear] */
+/* pwrx deepsleep <seconds> [delay_s]: a measurement run, console task. After the wait: the sleep mode ended, the
+ * board in its lowest state (hy_board_debug_deep_sleep_prepare), then deep sleep until the timer, the RTC INT or the
+ * user key. The wake is a full boot (reset reason "deep sleep"). Nothing is stored: no NVS write, no heartbeat, and
+ * the RTC alarm programmed by the scheduler stays armed, so a dose that comes due wakes the device. Does not return. */
+static void px_deep_sleep(uint32_t secs, uint32_t delay_s)
+{
+    ESP_LOGW(TAG, "pwrx deepsleep: %" PRIu32 " s of deep sleep%s; wakes: timer, RTC alarm (gpio 13), user key (gpio 18). "
+             "PWR, touch, USB and motion do not wake it. The wake is a full boot, and a boot more than %d s after "
+             "the last heartbeat records that time as a gap in the history",
+             secs, delay_s ? " after the wait" : "", HY_GAP_MIN_S);
+    if (delay_s) {
+        /* the wall clock follows the RTC (light sleep slows the tick); the tick count bounds an invalid clock */
+        ESP_LOGW(TAG, "pwrx deepsleep: starts in %" PRIu32 " s, move the cable to the meter now", delay_s);
+        time_t end = time(NULL) + (time_t)delay_s;
+        TickType_t t0 = xTaskGetTickCount(), cap = pdMS_TO_TICKS(delay_s * 2000u);
+        while (time(NULL) < end && xTaskGetTickCount() - t0 < cap) {
+            vTaskDelay(pdMS_TO_TICKS(500));
+        }
+    }
+    if (s_asleep) {
+        exit_sleep(W_DEBUG);
+    }
+    hy_board_debug_deep_sleep_prepare();
+    alive_lock();        /* kept: no heartbeat write is cut by the sleep */
+    pm_set(false);       /* no automatic light sleep from here on: it would program the wake timer itself */
+    ESP_LOGW(TAG, "pwrx deepsleep: sleeping now");
+    fflush(stdout);
+    vTaskDelay(pdMS_TO_TICKS(200));   /* let the USB Serial/JTAG FIFO drain */
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);   /* the light-sleep GPIO wakes do not apply */
+    hy_board_debug_deep_sleep_wake_arm();
+    esp_sleep_enable_timer_wakeup((uint64_t)secs * 1000000ULL);
+    esp_deep_sleep_start();
+}
+
+/* pwrx | pwrx <touch|nonet|panel|wakers|lsvbus|gesture> on|off | pwrx off | pwrx mv [clear] | pwrx deepsleep <seconds> [delay_s] */
 void hy_power_debug_pwrx(const char *args)
 {
     hy_pxc_t c = hy_px_parse(args);
@@ -1674,8 +1708,11 @@ void hy_power_debug_pwrx(const char *args)
         portEXIT_CRITICAL(&s_mux);
         ESP_LOGI(TAG, "pwrx mv: ring cleared");
         break;
+    case HY_PXC_DEEPSLEEP:
+        px_deep_sleep(c.secs, c.delay_s);
+        break;
     default:
-        ESP_LOGE(TAG, "usage: pwrx | pwrx <touch|nonet|panel|wakers|lsvbus|gesture> on|off | pwrx off | pwrx mv [clear]");
+        ESP_LOGE(TAG, "usage: pwrx | pwrx <touch|nonet|panel|wakers|lsvbus|gesture> on|off | pwrx off | pwrx mv [clear] | pwrx deepsleep <seconds 1..86400> [delay_s 0..600]");
         break;
     }
 }

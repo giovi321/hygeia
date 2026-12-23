@@ -227,6 +227,32 @@ static void test_parse_rejects_the_rest(void)
     TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("averyveryverylongword on").kind);
 }
 
+static void test_parse_deepsleep(void)
+{
+    hy_pxc_t c = hy_px_parse("deepsleep 600");
+    TEST_ASSERT_EQUAL(HY_PXC_DEEPSLEEP, c.kind);
+    TEST_ASSERT_EQUAL_UINT32(600, c.secs);
+    TEST_ASSERT_EQUAL_UINT32(0, c.delay_s);
+    c = hy_px_parse("  deepsleep  1   90 ");
+    TEST_ASSERT_EQUAL(HY_PXC_DEEPSLEEP, c.kind);
+    TEST_ASSERT_EQUAL_UINT32(1, c.secs);
+    TEST_ASSERT_EQUAL_UINT32(90, c.delay_s);
+    c = hy_px_parse("deepsleep 86400 600");
+    TEST_ASSERT_EQUAL(HY_PXC_DEEPSLEEP, c.kind);
+    TEST_ASSERT_EQUAL_UINT32(86400, c.secs);
+    TEST_ASSERT_EQUAL_UINT32(600, c.delay_s);
+    TEST_ASSERT_EQUAL(HY_PXC_DEEPSLEEP, hy_px_parse("deepsleep 30 0").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep").kind);          /* needs the seconds */
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 0").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 86401").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 30 601").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep -5").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 30s").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 1234567").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep on").kind);
+    TEST_ASSERT_EQUAL(HY_PXC_BAD, hy_px_parse("deepsleep 30 x").kind);
+}
+
 static void test_flag_names(void)
 {
     char out[64];
@@ -269,6 +295,7 @@ int main(void)
     RUN_TEST(test_parse_list_and_all_off_and_mv);
     RUN_TEST(test_parse_every_flag_on_and_off);
     RUN_TEST(test_parse_rejects_the_rest);
+    RUN_TEST(test_parse_deepsleep);
     RUN_TEST(test_flag_names);
     RUN_TEST(test_flag_names_truncate_safely);
     return UNITY_END();
