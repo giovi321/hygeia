@@ -627,6 +627,13 @@ static const gpio_num_t k_ds_wake[] = {RTC_INT_GPIO, USER_KEY_GPIO};
 /* Every boot of the debug build, before any driver configures a pin: the pad holds of a `pwrx deepsleep` outlast the
  * wake (and a reset between the hold and the sleep), and the ext1 pins come back routed to the RTC IO function. With
  * nothing held this changes nothing. */
+/* The level the output register holds on an output pin (a read of the pad needs the input enabled) */
+static bool pad_out_high(gpio_num_t pin)
+{
+    uint32_t p = (uint32_t)pin;
+    return p < 32 ? ((GPIO.out >> p) & 1u) != 0 : ((GPIO.out1.val >> (p - 32)) & 1u) != 0;
+}
+
 static void deep_sleep_release(void)
 {
     gpio_deep_sleep_hold_dis();
@@ -666,7 +673,7 @@ void hy_board_debug_deep_sleep_prepare(void)
     }
     gpio_deep_sleep_hold_en();
     ESP_LOGI(TAG, "deep sleep: panel sleep in (reset gpio %d held %s), touch in reset, amplifier enable low, imu power down %s",
-             (int)BSP_LCD_RST, gpio_get_level(BSP_LCD_RST) ? "high" : "low", esp_err_to_name(ierr));
+             (int)BSP_LCD_RST, pad_out_high(BSP_LCD_RST) ? "high" : "low", esp_err_to_name(ierr));
 }
 
 uint64_t hy_board_debug_deep_sleep_wake_arm(void)
